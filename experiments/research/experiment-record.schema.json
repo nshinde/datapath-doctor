@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:datapath-doctor:research:experiment-record:1.0",
+  "title": "Datapath Doctor Experiment Record",
+  "description": "Manifest for one reproducible diagnostic or performance experiment. Store raw artifacts separately and reference them by relative path and checksum.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "run_id",
+    "status",
+    "experiment_type",
+    "started_at_utc",
+    "source",
+    "environment",
+    "workload",
+    "fault_injection",
+    "artifacts",
+    "resource_use"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "run_id": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["planned", "running", "completed", "failed", "aborted"] },
+    "experiment_type": { "enum": ["baseline", "diagnostic_accuracy", "overhead", "performance", "fault_injection", "synthetic", "simulation"] },
+    "started_at_utc": { "type": "string", "format": "date-time" },
+    "ended_at_utc": { "type": ["string", "null"], "format": "date-time" },
+    "source": {
+      "type": "object",
+      "required": ["repository", "commit"],
+      "properties": {
+        "repository": { "type": "string" },
+        "commit": { "type": "string" },
+        "dirty": { "type": ["boolean", "null"] },
+        "patch_digest": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "environment": {
+      "type": "object",
+      "required": ["os", "architecture", "hardware", "software"],
+      "properties": {
+        "os": { "type": "string" },
+        "architecture": { "type": "string" },
+        "hardware": { "type": "object", "description": "Record GPU models/counts, CPU model/topology, memory, storage, NICs, and topology when known." },
+        "software": { "type": "object", "description": "Record kernel, runtime, driver, libraries, framework, and relevant package versions." },
+        "environment_manifest": { "type": ["string", "null"], "description": "Relative path to a redacted, raw environment manifest." }
+      },
+      "additionalProperties": false
+    },
+    "workload": {
+      "type": "object",
+      "required": ["name", "command"],
+      "properties": {
+        "name": { "type": "string" },
+        "command": { "type": "array", "items": { "type": "string" } },
+        "model": { "type": ["string", "null"] },
+        "model_provenance": { "type": ["string", "null"] },
+        "dataset": { "type": ["string", "null"] },
+        "dataset_provenance": { "type": ["string", "null"] },
+        "parameters": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "fault_injection": {
+      "description": "Use enabled=false and authorization=not_applicable for no injected fault. A fault run requires recorded authorization and isolation details before it starts.",
+      "type": "object",
+      "required": ["enabled", "kind", "parameters", "authorization", "isolation", "rollback"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "kind": { "type": ["string", "null"] },
+        "parameters": { "type": "object" },
+        "authorization": { "type": "string" },
+        "isolation": { "type": "string" },
+        "rollback": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "value", "unit", "measurement_kind"],
+        "properties": {
+          "name": { "type": "string" },
+          "value": { "type": ["number", "null"] },
+          "unit": { "type": "string" },
+          "measurement_kind": { "enum": ["hardware_measurement", "software_measurement", "synthetic", "simulated"] },
+          "sample_count": { "type": ["integer", "null"], "minimum": 0 },
+          "dispersion": { "type": ["number", "null"] },
+          "confidence_interval": { "type": ["array", "null"], "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "diagnostic_evaluation": {
+      "type": ["object", "null"],
+      "properties": {
+        "true_positive": { "type": "integer", "minimum": 0 },
+        "false_positive": { "type": "integer", "minimum": 0 },
+        "true_negative": { "type": "integer", "minimum": 0 },
+        "false_negative": { "type": "integer", "minimum": 0 },
+        "detection_latency_ms": { "type": ["number", "null"], "minimum": 0 },
+        "instrumentation_overhead_pct": { "type": ["number", "null"] },
+        "ground_truth_method": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "statistics": { "type": ["object", "null"], "description": "Analysis method, raw run IDs, exclusions, and uncertainty calculations." },
+    "resource_use": {
+      "type": "object",
+      "required": ["budget_authorization", "duration_seconds", "cpu_hours", "gpu_hours", "memory_peak_bytes"],
+      "properties": {
+        "budget_authorization": { "type": "string" },
+        "duration_seconds": { "type": ["number", "null"], "minimum": 0 },
+        "cpu_hours": { "type": ["number", "null"], "minimum": 0 },
+        "gpu_hours": { "type": ["number", "null"], "minimum": 0 },
+        "memory_peak_bytes": { "type": ["integer", "null"], "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "role", "sha256"],
+        "properties": {
+          "path": { "type": "string" },
+          "role": { "enum": ["raw_output", "environment", "configuration", "analysis", "log", "other"] },
+          "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "limitations": { "type": "array", "items": { "type": "string" } },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": false
+}

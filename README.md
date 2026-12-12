@@ -232,6 +232,27 @@ Raw artifacts:
 - [result JSON](experiments/results/a100_lambda_virtiofs_fio32_2026-09-28.json)
 - [fio log](experiments/results/a100_lambda_virtiofs_fio32_2026-09-28.fio.log)
 
+## Measuring model-weight loading
+
+`ModelLoadProfiler` provides opt-in timing around a caller-selected load operation. It works without PyTorch and records elapsed time, a caller-supplied source label, optional known payload size, serialization format, and success or exception type. It has no separate path field and does not store exception messages; use a non-sensitive source label.
+
+```python
+from datapath_doctor.collectors import ModelLoadProfiler
+
+loads = ModelLoadProfiler()
+state = loads.measure_load(
+    torch.load,
+    checkpoint_path,
+    map_location="cpu",
+    source="local_nvme",
+    payload_bytes=checkpoint_size_bytes,
+    serialization_format="torch",
+)
+print(loads.samples[-1].to_dict())
+```
+
+The measured interval includes only the operation passed to `measure_load`. Payload size is metadata, not a byte counter. For asynchronous GPU transfer, this timing does not establish when weights are ready on device: it adds no CUDA synchronization and makes no GPU-performance claim. Existing `StepSample` fields, rules, and training behavior are unchanged.
+
 ## Wiring it into a training job
 
 `DataLoaderProfiler` wraps any DataLoader-like iterable and records how long

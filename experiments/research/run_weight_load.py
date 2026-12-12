@@ -139,9 +139,6 @@ def main(argv=None):
         if args.device == "cuda:0":
             if not torch.cuda.is_available():
                 raise RuntimeError("CUDA unavailable")
-            hardware.update(gpu_model=torch.cuda.get_device_name(0),
-                            gpu_visible_count=torch.cuda.device_count(),
-                            gpu_memory_bytes=torch.cuda.get_device_properties(0).total_memory)
 
         data = profiler.measure("storage_read", lambda: read_weights(args.weights, args.max_bytes))
         raw["checkpoint_bytes"] = len(data)
@@ -155,6 +152,9 @@ def main(argv=None):
             # Device setup is distinct from transfer. The explicit sync drains
             # earlier work outside the timed transfer. Blocking copies are used.
             profiler.measure("initialize", torch.cuda.init)
+            hardware.update(gpu_model=torch.cuda.get_device_name(0),
+                            gpu_visible_count=torch.cuda.device_count(),
+                            gpu_memory_bytes=torch.cuda.get_device_properties(0).total_memory)
             torch.cuda.synchronize(0)
             torch.cuda.reset_peak_memory_stats(0)
             gpu_weights = profiler.measure(

@@ -96,6 +96,25 @@ def balanced_order(repetitions, seed):
     return order
 
 
+def direct_read_helper_script():
+    """Return the finite two-pass, aligned O_DIRECT helper body."""
+    return ("import json,mmap,os,sys,time\n"
+            "path,out=sys.argv[1:]\n"
+            "fd=os.open(path,os.O_RDONLY|os.O_DIRECT)\n"
+            "buf=mmap.mmap(-1,4194304)\n"
+            "total=0\n"
+            "for i in range(128):\n"
+            " if i==64: os.lseek(fd,0,os.SEEK_SET)\n"
+            " n=os.readv(fd,[buf])\n"
+            " if n!=4194304: raise RuntimeError(f'short direct read: {n}')\n"
+            " total+=n; time.sleep(0.04)\n"
+            "io={}\n"
+            "for line in open('/proc/self/io'):\n"
+            " k,v=line.split(':',1); io[k]=int(v)\n"
+            "open(out,'w').write(json.dumps({'bytes_read':total,'proc_io':io}))\n"
+            "os.close(fd)\n")
+
+
 def run_trial(condition, block, model_args, output_root, target_cpus,
               helper_cpu, payload, dev, authorization, model_python):
     run_id = uuid.uuid4().hex
@@ -116,20 +135,7 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
         if condition == "fault":
             # Exactly 512 MiB of aligned O_DIRECT reads, paced over about five
             # seconds so the helper overlaps model loading. No cache is dropped.
-            script = ("import json,mmap,os,sys,time\n"
-                      "path,out=sys.argv[1:]\n"
-                      "fd=os.open(path,os.O_RDONLY|os.O_DIRECT)\n"
-                      "buf=mmap.mmap(-1,4194304)\n"
-                      "total=0\n"
-                      "for _ in range(128):\n"
-                      " n=os.readv(fd,[buf])\n"
-                      " if n!=4194304: raise RuntimeError(f'short direct read: {n}')\n"
-                      " total+=n; time.sleep(0.04)\n"
-                      "io={}\n"
-                      "for line in open('/proc/self/io'):\n"
-                      " k,v=line.split(':',1); io[k]=int(v)\n"
-                      "open(out,'w').write(json.dumps({'bytes_read':total,'proc_io':io}))\n"
-                      "os.close(fd)\n")
+            script = direct_read_helper_script()
             helper = subprocess.Popen(
                 [sys.executable, "-c", script, str(payload), str(helper_record_path)],
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
@@ -155,6 +161,9 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
                 pass
         stop_process(helper)
         stop_process(target)
+    helper_stderr = ""
+    if helper and helper.stderr:
+        helper_stderr = helper.stderr.read().decode("utf-8", errors="replace")[-4000:]
     elapsed = time.monotonic() - t0
     block_after = block_reads(dev)
     (run / "stdout.log").write_text(out, encoding="utf-8")
@@ -174,12 +183,15 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
                      and helper_record.get("bytes_read") == MAX_FAULT_BYTES
                      and helper_read_delta is not None and helper_read_delta >= MAX_FAULT_BYTES
                      and sector_delta is not None and sector_delta >= MAX_FAULT_BYTES // 512)
+    if condition == "fault" and not delivered:
+        status = "failed"
     raw = {"condition": condition, "balanced_block": block,
            "target_cpu_affinity": target_cpus, "helper_cpu": helper_cpu,
            "model_load_s": model_load,
            "helper_read_bytes_delta": helper_read_delta,
            "helper_bytes_read": helper_record.get("bytes_read") if helper_record else None,
            "helper_returncode": helper.returncode if helper else None,
+           "helper_stderr_tail": helper_stderr,
            "block_device_before": block_before, "block_device_after": block_after,
            "block_device_sector_delta": sector_delta,
            "fault_delivery_independently_verified": delivered,

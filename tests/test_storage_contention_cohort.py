@@ -1,6 +1,7 @@
 from experiments.research.run_storage_contention_cohort import (
     MAX_FAULT_BYTES,
     balanced_order,
+    direct_read_helper_script,
     distribution,
 )
 
@@ -17,6 +18,13 @@ def test_storage_contention_order_is_balanced_and_reproducible():
 
 def test_storage_fault_byte_cap_is_two_payload_passes():
     assert MAX_FAULT_BYTES == 512 * 1024 * 1024
+
+
+def test_direct_read_helper_rewinds_for_second_payload_pass():
+    script = direct_read_helper_script()
+    assert "range(128)" in script
+    assert "if i==64: os.lseek(fd,0,os.SEEK_SET)" in script
+    assert "os.O_DIRECT" in script
 
 
 def test_distribution_preserves_sample_count_and_robust_summary():

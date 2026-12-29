@@ -253,6 +253,34 @@ print(loads.samples[-1].to_dict())
 
 The measured interval includes only the operation passed to `measure_load`. Payload size is metadata, not a byte counter. For asynchronous GPU transfer, this timing does not establish when weights are ready on device: it adds no CUDA synchronization and makes no GPU-performance claim. Existing `StepSample` fields, rules, and training behavior are unchanged.
 
+### Initial A100 model-weight baseline
+
+The first repeated inference research baseline completed five fresh-process
+explicit-read trials on an NVIDIA A100-SXM4-40GB. It used the public
+Apache-2.0 Qwen2.5-0.5B safetensors checkpoint at revision
+`060db6499f32faf8b98477b0a26969ef7d8b9987` (988,097,824 bytes). The
+checkpoint was stored on the instance's Lambda persistent filesystem, exposed
+to the guest as `virtiofs`; cache residency was unknown. Each trial verified
+the checkpoint SHA-256, deserialized the file, initialized CUDA, copied all
+tensors to the GPU, and waited for `torch.cuda.synchronize()` to return.
+
+| Phase | Median | MAD | Min–max |
+|---|---:|---:|---:|
+| Explicit storage read | 1.247 s | 0.0043 s | 1.242–1.257 s |
+| CPU deserialization | 0.657 s | 0.0017 s | 0.649–0.659 s |
+| CUDA initialization | 0.0209 s | 0.00005 s | 0.0206–0.0225 s |
+| Host-to-device call plus completion wait | 0.0731 s | 0.0013 s | 0.0717–0.0797 s |
+
+These are software wall-clock measurements from one virtualized host, not
+hardware counters or a complete model startup. The VM exposes one NUMA node,
+so this run says nothing about multi-node NUMA placement. No fault was
+injected, cache state was not independently measured, and no root cause or
+diagnostic-accuracy claim is made. Raw manifests, checksum-validated summary,
+model checksum and full environment capture are on the instance's persistent
+filesystem; see `experiments/research/PROGRESS.md` for their location and the
+next experiments. The analysis CLI can summarize a single verified cohort by
+omitting `--candidate`.
+
 ## Wiring it into a training job
 
 `DataLoaderProfiler` wraps any DataLoader-like iterable and records how long

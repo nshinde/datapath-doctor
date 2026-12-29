@@ -1,0 +1,87 @@
+# Research progress
+
+Last updated: 2026-12-29 UTC. Active branch: `research/inference-diagnostics`.
+No fault injection, allocation extension, additional provisioning, merge, or
+paper submission has been performed.
+
+## Completed
+
+- Audited the branch, charter, restart record, existing runner, comparator,
+  instrumentation, README and paper outline. The checkout started clean at
+  `42002238922a20a6d6398e72ccaa293da0ee3947`.
+- Verified SSH to the user-authorized A100 instance and captured its environment
+  to `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/environment-manifest.txt`.
+  It is a KVM Ubuntu 24.04.5 guest with a single A100-SXM4-40GB (driver
+  580.105.08, CUDA runtime reported by the driver 13.0), PyTorch 2.7.0/CUDA
+  12.8, a 30-vCPU AMD EPYC 7J13 guest view, one guest-visible NUMA node, a
+  ConnectX virtual function, a PCIe 4.0 x16 GPU link, root ext4 storage and a
+  persistent `virtiofs` mount. This host cannot test multi-NUMA placement or
+  establish native NFS/RDMA behavior.
+- Ran regression tests. Local: `124 passed, 2 skipped` after installing the
+  declared research dependency. On the GPU host: `126 passed`; its installed
+  PyTorch and safetensors enabled the two optional tests skipped locally. The
+  first host pytest invocation loaded an incompatible system `libtmux` plugin;
+  rerunning with plugin autoload disabled passed.
+- Completed five fresh-process GPU weight-loading baseline trials (I01 pilot)
+  for public Apache-2.0 `Qwen/Qwen2.5-0.5B`, immutable revision
+  `060db6499f32faf8b98477b0a26969ef7d8b9987`. The 988,097,824-byte
+  `model.safetensors` SHA-256 is
+  `88c142557820ccad55bb59756bfcfcf891de9cc6202816bd346445188a0ed342`.
+  All five run manifests and raw artifacts passed checksum and semantic
+  validation. The cache condition is `unknown`; no cache manipulation or fault
+  injection occurred.
+- Initial descriptive phase statistics (n=5, median / MAD / min–max):
+  storage read 1.247329 / 0.004281 / 1.241799–1.257409 s; CPU deserialize
+  0.657029 / 0.001664 / 0.649447–0.658962 s; CUDA initialize 0.020933 /
+  0.000049 / 0.020649–0.022512 s; host-to-device including completion wait
+  0.073079 / 0.001274 / 0.071701–0.079650 s. These are software wall-clock
+  measurements, not hardware counters. Successful CUDA synchronization was
+  recorded; there was no independent physical-transfer counter.
+- Persistent raw data and summary are in
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/qwen-0.5b-baseline/`.
+  Model bytes are in the sibling `models/Qwen2.5-0.5B/` directory. No model
+  weights or raw trial data were added to Git.
+
+## Failures and limitations
+
+- The first local test run lacked `jsonschema[format]` (10 evidence-analysis
+  failures, 102 passes, 3 skips); installing the declared dependency resolved
+  those failures.
+- The first host test invocation failed during third-party pytest plugin
+  loading, before tests ran. Plugin autoload was disabled; all 126 tests then
+  passed.
+- An initial isolated-venv install attempted to resolve a new 547 MB PyTorch
+  wheel despite the host's working CUDA PyTorch. It was interrupted before the
+  wheel installed. The environment was rebuilt with system site packages and
+  only the missing research/test dependencies installed.
+- The benchmark covers one safetensors shard and its explicit read, CPU
+  deserialization, CUDA initialization and synchronized host-to-device copy.
+  It does not cover full model construction, tokenizer loading, warmup,
+  first-token latency, compile cache, session concurrency, snapshots, or
+  diagnosis accuracy. Repeated reads may have benefited from cache; cache state
+  was not independently checked. A single guest NUMA node and virtualized
+  storage/network limit topology claims.
+
+## In progress
+
+- Added a baseline-only, checksum-validating cohort summary API and tests so a
+  five-run baseline can be analyzed reproducibly without constructing a fake
+  comparison cohort. Local validation and publication of this increment are
+  pending.
+
+## Next steps
+
+1. Finish tests for the baseline-only summary and regenerate the persistent
+   baseline summary with the committed analysis CLI.
+2. Run a full public 0.5B model startup and first-token smoke workload on the
+   existing allocation, recording model/tokenizer revision and all stage times.
+3. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
+   independent guest block-I/O evidence. Label page-cache state only when
+   independently verified.
+4. Decide whether the pilot variance warrants more baseline trials; then
+   progress to a public 7B workload if it fits the current allocation.
+5. Before any contention or other fault experiment, prepare its scope, target,
+   duration, resource ceiling and rollback, then obtain explicit approval.
+6. Add independent measurement and fault labels before reporting causal
+   diagnostic accuracy, false positives, detection latency or instrumentation
+   overhead. Keep paper claims gated on those data.

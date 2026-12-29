@@ -121,6 +121,43 @@ def _summary(values):
     }
 
 
+def summarize_runs(runs, schema, *, min_trials=5):
+    """Validate and summarize one repeated cohort without making a comparison.
+
+    This is useful for a baseline-only pilot. It reports descriptive
+    phase-level software measurements and provenance, with no diagnostic or
+    root-cause label.
+    """
+    if isinstance(min_trials, bool) or not isinstance(min_trials, int) or min_trials < 2:
+        raise ValueError("min_trials must be an integer of at least 2")
+    observations = [_read_run(Path(path), schema) for path in runs]
+    if len(observations) < min_trials:
+        raise EvidenceError(f"need at least {min_trials} runs in cohort")
+    if len({run["run_id"] for run in observations}) != len(observations):
+        raise EvidenceError("duplicate run ID in cohort")
+    if any(run["key"] != observations[0]["key"] for run in observations):
+        raise EvidenceError("recorded configuration differs across runs")
+    phases = {
+        phase: _summary([run["durations"][phase] for run in observations])
+        for phase in observations[0]["durations"]
+    }
+    return {
+        "analysis_version": "1.0",
+        "measurement_kind": "software_measurement",
+        "configuration": observations[0]["key"],
+        "sample_count": len(observations),
+        "runs": [{"run_id": run["run_id"], "raw_sha256": run["raw_sha256"]}
+                 for run in observations],
+        "phases": phases,
+        "root_cause": None,
+        "limitations": [
+            "One recorded cohort; no comparison or intervention is implied.",
+            "Software wall-clock phases are not hardware counters.",
+            "Sequential checkpoint shard phases are not end-to-end inference latency.",
+        ],
+    }
+
+
 def compare_runs(baseline, candidate, schema, *, min_trials=5,
                  min_ratio=1.2, min_delta_s=0.01):
     """Return descriptive phase regressions, with exact run provenance.
@@ -181,16 +218,20 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--schema", required=True, type=Path)
     parser.add_argument("--baseline", required=True, nargs="+", type=Path)
-    parser.add_argument("--candidate", required=True, nargs="+", type=Path)
+    parser.add_argument("--candidate", nargs="+", type=Path,
+                        help="Optional second cohort; omit for a baseline summary")
     parser.add_argument("--min-trials", type=int, default=5)
     parser.add_argument("--min-ratio", type=float, default=1.2)
     parser.add_argument("--min-delta-s", type=float, default=0.01)
     args = parser.parse_args(argv)
     try:
-        result = compare_runs(args.baseline, args.candidate,
-                              json.loads(args.schema.read_text(encoding="utf-8")),
-                              min_trials=args.min_trials, min_ratio=args.min_ratio,
-                              min_delta_s=args.min_delta_s)
+        schema = json.loads(args.schema.read_text(encoding="utf-8"))
+        if args.candidate is None:
+            result = summarize_runs(args.baseline, schema, min_trials=args.min_trials)
+        else:
+            result = compare_runs(args.baseline, args.candidate, schema,
+                                  min_trials=args.min_trials, min_ratio=args.min_ratio,
+                                  min_delta_s=args.min_delta_s)
     except (ValueError, OSError, RuntimeError, KeyError, TypeError) as exc:
         parser.exit(1, f"Cannot compare evidence: {exc}\n")
     print(json.dumps(result, indent=2, allow_nan=False))

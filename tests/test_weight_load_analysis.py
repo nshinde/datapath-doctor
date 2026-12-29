@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from datapath_doctor.experiment_evidence import EvidenceError, sha256_file
-from datapath_doctor.weight_load_analysis import compare_runs
+from datapath_doctor.weight_load_analysis import compare_runs, summarize_runs
 
 SCHEMA = json.loads((Path(__file__).parents[1] / "experiments/research/experiment-record.schema.json").read_text())
 
@@ -72,6 +72,30 @@ def test_repeated_phase_regression_and_provenance(tmp_path):
     assert result["root_cause"] is None
     assert len(result["baseline"]) == 5
     assert result["candidate"][0]["raw_sha256"] == sha256_file(b[0].parent / "raw.json")
+
+
+def test_single_cohort_summary_validates_and_reports_provenance(tmp_path):
+    runs = [write_run(tmp_path, f"baseline-{i}", read=0.1 + i * 0.01)
+            for i in range(5)]
+    result = summarize_runs(runs, SCHEMA)
+    assert result["sample_count"] == 5
+    assert result["phases"]["storage_read"]["median_s"] == pytest.approx(0.12)
+    assert result["phases"]["storage_read"]["mad_s"] == pytest.approx(0.01)
+    assert result["root_cause"] is None
+    assert result["runs"][0]["raw_sha256"] == sha256_file(runs[0].parent / "raw.json")
+
+
+def test_single_cohort_summary_rejects_too_few_duplicate_or_mismatched_runs(tmp_path):
+    runs = [write_run(tmp_path, f"baseline-{i}") for i in range(5)]
+    with pytest.raises(EvidenceError, match="at least 5"):
+        summarize_runs(runs[:4], SCHEMA)
+    with pytest.raises(EvidenceError, match="duplicate"):
+        summarize_runs([runs[0], runs[0]], SCHEMA, min_trials=2)
+    rec = json.loads(runs[-1].read_text())
+    rec["workload"]["parameters"]["cache_condition"] = "warm_intended"
+    runs[-1].write_text(json.dumps(rec))
+    with pytest.raises(EvidenceError, match="configuration differs"):
+        summarize_runs(runs, SCHEMA)
 
 
 def test_same_speed_does_not_flag_regression(tmp_path):

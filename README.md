@@ -649,6 +649,8 @@ The bounded, process-isolated CPU contention pilot is specified in
 The software-injected chunked-read delay cohort is specified in
 `experiments/research/READ_DELAY.md`; its label explicitly excludes network
 or remote-filesystem conclusions.
+The pageable/pinned H2D pilot and its host-delay control are described in
+`experiments/research/H2D_TRANSFER.md`.
 
 ## Development
 

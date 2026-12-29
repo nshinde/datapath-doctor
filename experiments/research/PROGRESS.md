@@ -72,11 +72,18 @@ paper submission has been performed.
 - Installed Transformers 4.57.6 in the isolated host environment and fetched
   the Qwen tokenizer/config files at the pinned revision. Full model startup
   and first-token measurement have not yet run.
+- Added `run_model_startup.py` with checksum-captured local model inventory,
+  CPU load, CUDA initialization, synchronized device transfer, warmup and a
+  one-token request. A fake-framework software workflow test verifies the
+  recorded evidence without claiming GPU performance. Added the runner's
+  measurement boundary to `MODEL_STARTUP.md`. This increment is awaiting
+  commit and GPU-host validation.
 
 ## Next steps
 
-1. Run a full public 0.5B model startup and first-token smoke workload on the
-   existing allocation, recording model/tokenizer revision and all stage times.
+1. Commit and validate the startup runner on the GPU host, then run a full
+   public 0.5B model startup and first-token smoke workload on the existing
+   allocation, recording model/tokenizer revision and all stage times.
 2. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
    independent guest block-I/O evidence. Label page-cache state only when
    independently verified.

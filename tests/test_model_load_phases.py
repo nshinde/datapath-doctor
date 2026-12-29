@@ -107,3 +107,11 @@ def test_invalid_phase_or_callback():
     with pytest.raises(TypeError):
         profiler.measure("warmup", lambda: None, wait_for_completion=1)
     assert profiler.samples == ()
+
+
+@pytest.mark.parametrize("phase", ["tokenizer_load", "model_load", "input_prepare", "first_token"])
+def test_inference_startup_stages_are_instrumentable(phase):
+    profiler = ModelLoadPhaseProfiler()
+    profiler.measure(phase, lambda: None)
+    assert profiler.samples[0].phase == phase
+    assert profiler.samples[0].success

@@ -94,13 +94,19 @@ has been performed.
   recovery manifest failed semantic validation due an incorrect authorization
   value for disabled fault metadata. It stopped before further trials and is
   excluded from the completed cohort. The schema fix has a regression test.
-- Prepared the next bounded perturbation: 25 ms application sleep before each
-  8 MiB chunk read of the pinned Qwen2.5-0.5B weight file, with identical
-  chunking in randomized baseline/fault/recovery conditions. The requested
-  cumulative sleep for this 988 MB file is about 2.95 s per fault trial, with
-  a 25 s absolute delay bound and 30 s process timeout. Its records explicitly
-  identify the perturbation as software-injected, not network storage.
-  Documentation and tests are committed; the cohort has not yet started.
+- Completed five balanced baseline/fault/recovery blocks for a 25 ms
+  application sleep before each 8 MiB chunk read of the pinned 988,097,824 B
+  Qwen2.5-0.5B file on guest ext4. All 15 runs completed with identical
+  chunking and a 30-second cap. Fault runs independently recorded 118 sleeps,
+  requested total 2.9500 s and realized median 2.9592 s (MAD 0.00002 s,
+  range 2.95917–2.95954 s). Storage-read median / MAD / min–max was 1.800 /
+  0.068 / 1.731–1.892 s baseline, 4.776 / 0.013 / 4.764–4.928 s fault,
+  and 1.842 / 0.049 / 1.794–1.921 s recovery. Paired fault-minus-baseline
+  median was 2.995 s (MAD 0.073, range 2.889–3.128 s); recovery-minus-
+  baseline range includes zero. Cache state remains unknown. The shift is
+  consistent with the injected application sleep, not evidence of network or
+  remote-storage behavior. Raw cohort is under
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/read-delay/c2d3f992dea240e9b37fb98753ab1dc7/`.
 - The first launch attempt failed before any trial because direct script
   execution could not resolve an import from the experiment namespace. No
   model read or perturbation occurred. The helper functions are now local to

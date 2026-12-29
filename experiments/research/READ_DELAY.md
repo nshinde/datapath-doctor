@@ -40,5 +40,27 @@ python experiments/research/run_read_delay_cohort.py \
 ```
 
 The cohort summary records order, per-run status, per-condition distributions,
-and each trial path. Preserve any failure or timeout and do not relabel this
-scenario as a physical network fault.
+and each trial path. Validate and calculate paired differences with:
+
+```bash
+python -m datapath_doctor.read_delay_analysis \
+  /path/to/cohort-directory \
+  --output /path/to/cohort-directory/validated-analysis.json
+```
+
+Preserve any failure or timeout and do not relabel this scenario as a physical
+network fault.
+
+## First completed pilot
+
+The complete cohort is
+`c2d3f992dea240e9b37fb98753ab1dc7`, with five successful trials per
+condition. Storage-read median / MAD / min–max were 1.800 / 0.068 / 1.731–
+1.892 s baseline, 4.776 / 0.013 / 4.764–4.928 s fault, and 1.842 / 0.049 /
+1.794–1.921 s recovery. Fault runs independently recorded 118 sleeps and
+2.9592 s median realized delay (MAD 0.00002 s, range 2.95917–2.95954 s),
+against 2.9500 s requested. Paired fault-minus-baseline storage-read
+differences had median 2.995 s, MAD 0.073 s, and range 2.889–3.128 s. The
+recovery-minus-baseline paired range includes zero. Cache state remains
+unknown. The observed phase shift is consistent with the injected software
+delay; this is not a remote-storage or network bottleneck result.

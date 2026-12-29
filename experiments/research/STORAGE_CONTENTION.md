@@ -20,6 +20,9 @@ without corroborating block I/O will be retained and marked unverified. Model
 phase timing alone will not be used to claim a storage cause. Cache condition
 for model weights remains unknown. This experiment tests contention from
 guest-visible direct reads; it does not represent attached virtiofs latency.
+The supervisor and model child may use separate Python interpreters via
+`--model-python`; on this A100, the persistent inference venv is the model
+runtime while the isolated regression venv is used for pytest.
 
 ## Signal calibration
 

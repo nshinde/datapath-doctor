@@ -97,13 +97,13 @@ def balanced_order(repetitions, seed):
 
 
 def run_trial(condition, block, model_args, output_root, target_cpus,
-              helper_cpu, payload, dev, authorization):
+              helper_cpu, payload, dev, authorization, model_python):
     run_id = uuid.uuid4().hex
     run = output_root / f"{block:02d}-{condition}-{run_id}"
     run.mkdir(parents=True, exist_ok=False)
     model_root = run / "model-runs"
     model_root.mkdir()
-    command = [sys.executable, str(ROOT / "experiments/research/run_model_startup.py"),
+    command = [str(model_python), str(ROOT / "experiments/research/run_model_startup.py"),
                *model_args, "--output-root", str(model_root)]
     helper = target = None
     helper_record_path = run / "helper-telemetry.json"
@@ -237,6 +237,8 @@ def main(argv=None):
     p.add_argument("--payload", type=Path, required=True)
     p.add_argument("--output-root", type=Path, required=True)
     p.add_argument("--budget-authorization", required=True)
+    p.add_argument("--model-python", type=Path, default=Path(sys.executable),
+                   help="interpreter for the model child; defaults to supervisor interpreter")
     p.add_argument("--repetitions", type=int, default=5)
     p.add_argument("--seed", type=int, default=7301)
     p.add_argument("--cpus", type=int, nargs=2, default=None)
@@ -245,6 +247,8 @@ def main(argv=None):
         p.error("repetitions must be between 1 and 5 (512 MiB maximum per fault trial)")
     if not args.budget_authorization.strip():
         p.error("budget authorization is required")
+    if not args.model_python.is_file() or not os.access(args.model_python, os.X_OK):
+        p.error("--model-python must be an executable file")
     if git("status", "--porcelain"):
         p.error("commit source changes before running the cohort")
     if args.payload.stat().st_size != 256 * 1024 * 1024:
@@ -274,7 +278,7 @@ def main(argv=None):
     for block, condition in order:
         result = run_trial(condition, block, model_args, cohort, target_cpus,
                            helpers[0], args.payload.resolve(), dev,
-                           args.budget_authorization)
+                           args.budget_authorization, args.model_python.resolve())
         results.append(result)
         write_json(cohort / "cohort-progress.json", {"cohort_id": cohort_id, "seed": args.seed,
                     "order": order, "results": results, "payload_bytes_cap_per_fault": MAX_FAULT_BYTES})

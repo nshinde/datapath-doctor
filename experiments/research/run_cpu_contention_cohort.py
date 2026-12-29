@@ -79,6 +79,17 @@ def summarize_results(results):
     }
 
 
+def fault_record(condition, cpus):
+    enabled = condition == "fault"
+    return {"enabled": enabled,
+            "kind": "single_cpu_contention_during_model_startup" if enabled else None,
+            "parameters": {"helper_cpu_affinity": [cpus[0]], "helper_nice": 10,
+                           "maximum_seconds": MAX_SECONDS} if enabled else {},
+            "authorization": "user explicitly authorized bounded fault experiments" if enabled else "not_applicable",
+            "isolation": "target and helper are child process groups with process-local CPU affinity",
+            "rollback": "terminate only recorded child process groups; no system settings changed"}
+
+
 def set_affinity(cpus):
     os.sched_setaffinity(0, set(cpus))
 
@@ -204,13 +215,7 @@ def run_trial(condition, block, model_args, output_root, cpus):
                      "parameters": {"condition": condition, "balanced_block": block,
                                     "target_cpu_affinity": cpus,
                                     "storage_cache_condition": "unknown"}},
-        "fault_injection": {"enabled": condition == "fault",
-                            "kind": "single_cpu_contention_during_model_startup" if condition == "fault" else None,
-                            "parameters": {"helper_cpu_affinity": [cpus[0]], "helper_nice": 10,
-                                           "maximum_seconds": MAX_SECONDS} if condition == "fault" else {},
-                            "authorization": "user explicitly authorized bounded fault experiments",
-                            "isolation": "target and helper are child process groups with process-local CPU affinity",
-                            "rollback": "terminate only recorded child process groups; no system settings changed"},
+        "fault_injection": fault_record(condition, cpus),
         "artifacts": [],
         "resource_use": {"budget_authorization": "existing user-approved six-hour GPU allocation",
                          "duration_seconds": duration, "cpu_hours": None, "gpu_hours": None,

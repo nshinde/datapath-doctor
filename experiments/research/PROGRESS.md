@@ -1,8 +1,8 @@
 # Research progress
 
 Last updated: 2026-12-29 UTC. Active branch: `research/inference-diagnostics`.
-No fault injection, allocation extension, additional provisioning, merge, or
-paper submission has been performed.
+No allocation extension, additional provisioning, merge, or paper submission
+has been performed.
 
 ## Completed
 
@@ -79,7 +79,16 @@ paper submission has been performed.
   is stopped immediately after the trial. See `CPU_CONTENTION.md`. The runner
   captures helper PID, affinity, task CPU-time delta, CPU fraction, target
   model-load phase, raw child manifest, logs, and checksums. It is committed
-  and locally tested; the remote cohort has not yet started.
+  and locally tested. The first attempt reached one valid fault trial:
+  target model-load phase 4.453 s; the helper accumulated 15.24 CPU seconds
+  over the trial (0.986 of one CPU), confirming that the injected contender
+  was active. The following recovery trial completed, but its supervisor
+  manifest failed schema-semantic validation because disabled fault records
+  must use `not_applicable` authorization. The cohort stopped before further
+  trials; no later condition ran. The partial artifacts are preserved under
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/cpu-contention/80d03ce2416240b4bc46d4e7ac72afe0/`.
+  The runner fix and regression test are in progress; the corrected cohort
+  will use a new directory, leaving this failed attempt intact.
 
 - Storage observability calibration is implemented by
   `experiments/research/cache_calibration.py` and documented in

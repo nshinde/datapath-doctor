@@ -1,6 +1,7 @@
 from experiments.research.run_cpu_contention_cohort import (
     balanced_order,
     distribution,
+    fault_record,
     summarize_results,
 )
 
@@ -36,4 +37,11 @@ def test_summary_keeps_each_condition_separate():
     assert summary["baseline"]["model_load_s"]["median"] == 1.0
     assert summary["fault"]["model_load_s"]["median"] == 2.0
     assert summary["fault"]["helper_cpu_fraction_of_one_core"]["median"] == 0.9
+
+
+def test_disabled_fault_uses_schema_not_applicable_authorization():
+    record = fault_record("recovery", [0, 1])
+    assert record["enabled"] is False
+    assert record["kind"] is None
+    assert record["authorization"] == "not_applicable"
 

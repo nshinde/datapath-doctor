@@ -21,7 +21,7 @@ from datapath_doctor.experiment_evidence import sha256_file, validate_record
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = Path(__file__).with_name("experiment-record.schema.json")
 CONDITIONS = ("baseline", "fault", "recovery")
-MAX_SECONDS = 30
+MAX_SECONDS = 60
 MAX_FAULT_BYTES = 512 * 1024 * 1024
 
 
@@ -60,6 +60,23 @@ def proc_io(pid):
         return result
     except (OSError, ValueError):
         return None
+
+
+def advise_model_weights_cold(model_dir):
+    """Issue file-scoped DONTNEED advice for local model weight files only."""
+    advised = []
+    for path in sorted(Path(model_dir).glob("*.safetensors")):
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+        finally:
+            os.close(fd)
+        advised.append({"path": str(path), "size_bytes": path.stat().st_size,
+                        "advice": "POSIX_FADV_DONTNEED", "scope": "one model file"})
+    if not advised:
+        raise RuntimeError("no safetensors weight file found for scoped cache advice")
+    return advised
 
 
 def stop_process(process):
@@ -131,7 +148,10 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
     t0 = time.monotonic()
     status = "failed"
     out = err = ""
+    cache_advice = []
+    cache_advice_error = None
     try:
+        cache_advice = advise_model_weights_cold(model_args[model_args.index("--model-dir") + 1])
         if condition == "fault":
             # Exactly 512 MiB of aligned O_DIRECT reads, paced over about five
             # seconds so the helper overlaps model loading. No cache is dropped.
@@ -149,7 +169,11 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
             status = "completed" if target.returncode == 0 else "failed"
         except subprocess.TimeoutExpired:
             stop_process(target)
-            out, err, status = "", "target exceeded 30-second cap\n", "timeout"
+            out, err, status = "", "target exceeded 60-second cap\n", "timeout"
+    except BaseException as exc:
+        status = "failed"
+        cache_advice_error = f"{type(exc).__name__}: {exc}"
+        err = (err or "") + f"supervisor failure: {cache_advice_error}\n"
     finally:
         # Let the finite-count helper finish its remaining direct reads, but
         # bound post-target work. If it exceeds 1.5 seconds, stop only its
@@ -175,6 +199,8 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
     child_raw = json.loads(child_raw_path.read_text()) if child_raw_path and child_raw_path.exists() else None
     model_load = next((p["total_duration_s"] for p in child_raw["phases"]
                        if p["phase"] == "model_load" and p["success"]), None) if child_raw else None
+    model_io = (child_raw.get("phase_system_signals", {}).get("model_load", {})
+                .get("process_io_delta") if child_raw else None)
     helper_record = json.loads(helper_record_path.read_text()) if helper_record_path.exists() else None
     helper_read_delta = helper_record.get("proc_io", {}).get("read_bytes") if helper_record else None
     sector_delta = (block_after["sectors_read"] - block_before["sectors_read"]
@@ -188,6 +214,9 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
     raw = {"condition": condition, "balanced_block": block,
            "target_cpu_affinity": target_cpus, "helper_cpu": helper_cpu,
            "model_load_s": model_load,
+           "file_scoped_cache_advice": cache_advice,
+           "cache_advice_error": cache_advice_error,
+           "model_load_process_io_delta": model_io,
            "helper_read_bytes_delta": helper_read_delta,
            "helper_bytes_read": helper_record.get("bytes_read") if helper_record else None,
            "helper_returncode": helper.returncode if helper else None,
@@ -214,7 +243,9 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
                      "parameters": {"condition": condition, "balanced_block": block,
                                     "target_cpu_affinity": target_cpus, "helper_cpu": helper_cpu,
                                     "payload_bytes_max": MAX_FAULT_BYTES,
-                                    "filesystem": "local ext4", "model_cache_state": "unknown"}},
+                                    "target_timeout_seconds": MAX_SECONDS,
+                                    "filesystem": "local ext4",
+                                    "cache_control": "file-scoped POSIX_FADV_DONTNEED requested before each trial; task read_bytes independently recorded"}},
         "fault_injection": {"enabled": condition == "fault",
                             "kind": "bounded_o_direct_read_contention" if condition == "fault" else None,
                             "parameters": {"maximum_bytes": MAX_FAULT_BYTES, "helper_nice": 10,
@@ -226,7 +257,7 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
         "resource_use": {"budget_authorization": authorization,
                          "duration_seconds": elapsed, "cpu_hours": None, "gpu_hours": None,
                          "memory_peak_bytes": child.get("resource_use", {}).get("memory_peak_bytes") if child else None},
-        "limitations": ["Model weight cache state is unknown.",
+        "limitations": ["File-scoped cache advice is not proof of full eviction; model-load process read_bytes and block counters are reported as independent observations.",
                         "The fault is guest-visible local ext4 direct-read contention, not attached storage latency.",
                         "Storage attribution requires independent helper read_bytes and block-device sector evidence."]}
     for name, role in (("raw.json", "raw_output"), ("stdout.log", "log"), ("stderr.log", "log")):

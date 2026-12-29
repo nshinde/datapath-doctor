@@ -325,7 +325,7 @@ has been performed.
   `3a359094d3ab4a861b925ae11c796046f68598357497273b5a10a363ce4ea8a8`); three
   temporary model metadata records were also copied to persistent storage.
 - After backup, the A100 reports 0 MiB used and 0% utilization, and no
-  experiment runner remains active. The latest research commit is `dbcd5b1`,
+  experiment runner remains active. The storage results and audit updates are
   pushed to `research/inference-diagnostics`. Lambda Cloud API termination
   access is unavailable in this session (no termination tool/client or
   configured API credential was found), so the instance has not been

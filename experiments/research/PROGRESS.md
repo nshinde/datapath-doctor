@@ -286,8 +286,11 @@ has been performed.
 - The storage-contention runner and experiment plan are staged locally. It
   uses aligned, paced `O_DIRECT` reads from the dedicated payload, with helper
   `/proc/PID/io` and `/sys/dev/block/253:1/stat` as independent delivery
-  signals. The runner's three local tests pass. No storage fault has run yet;
-  it is pending the requested specific authorization.
+  signals. A separate 4 MiB calibration read produced 4,194,304 process
+  `read_bytes`, 8,192 device sectors and 8 device read requests. The runner's
+  three focused tests and full local suite pass (170 passed, 2 skipped); the
+  full A100 suite also passes (170 passed, 2 skipped). No storage fault has
+  run yet; it is pending the requested specific authorization.
 - Remaining planned cohorts are storage read contention, bounded memory
   allocation/pressure if independently observable, inference queueing, and
   combined faults. Each will be retained even if telemetry fails to confirm

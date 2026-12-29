@@ -21,6 +21,16 @@ phase timing alone will not be used to claim a storage cause. Cache condition
 for model weights remains unknown. This experiment tests contention from
 guest-visible direct reads; it does not represent attached virtiofs latency.
 
+## Signal calibration
+
+Before any contention trial, a single 4 MiB aligned direct read of the
+dedicated payload returned 4,194,304 bytes. The reading process reported
+4,194,304 bytes in `/proc/self/io` `read_bytes`; guest device `253:1` advanced
+by 8,192 sectors and 8 read requests. The payload and model directory both
+reside on `/dev/vda1` (ext4). This calibrates the guest-visible indicators for
+the payload read; it does not establish the storage device's physical
+identity, nor does it show that the model weights are uncached.
+
 ## Authorization status
 
 This fault has not run. It is intentionally a bounded but disruptive storage

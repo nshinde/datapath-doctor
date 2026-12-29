@@ -4,13 +4,14 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import statistics
+import random
 import subprocess
 import sys
 import time
 import uuid
 from pathlib import Path
 
-from experiments.research.run_cpu_contention_cohort import balanced_order, distribution
 from datapath_doctor.experiment_evidence import sha256_file
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +22,26 @@ CHUNK_BYTES = 8 * 1024**2
 DELAY_MS = 25
 MAX_BYTES = 1024**3
 MAX_SECONDS = 30
+
+
+def balanced_order(repetitions, seed):
+    rng = random.Random(seed)
+    order = []
+    for block in range(1, repetitions + 1):
+        conditions = ["baseline", "fault", "recovery"]
+        rng.shuffle(conditions)
+        order.extend((block, condition) for condition in conditions)
+    return order
+
+
+def distribution(values):
+    values = [float(value) for value in values if value is not None]
+    if not values:
+        return {"count": 0, "median": None, "mad": None, "min": None, "max": None}
+    median = statistics.median(values)
+    return {"count": len(values), "median": median,
+            "mad": statistics.median(abs(value - median) for value in values),
+            "min": min(values), "max": max(values)}
 
 
 def write_json(path, value):

@@ -101,6 +101,11 @@ has been performed.
   a 25 s absolute delay bound and 30 s process timeout. Its records explicitly
   identify the perturbation as software-injected, not network storage.
   Documentation and tests are committed; the cohort has not yet started.
+- The first launch attempt failed before any trial because direct script
+  execution could not resolve an import from the experiment namespace. No
+  model read or perturbation occurred. The helper functions are now local to
+  the runner, with a direct-script invocation test; the failed launch is
+  recorded here and the retry will use a new cohort directory.
 
 - Storage observability calibration is implemented by
   `experiments/research/cache_calibration.py` and documented in

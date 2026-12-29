@@ -9,6 +9,7 @@ from contextlib import nullcontext
 import pytest
 
 from datapath_doctor.experiment_evidence import validate_record
+from datapath_doctor.model_startup_analysis import summarize_startup_runs
 
 SCRIPT = Path(__file__).resolve().parents[1] / "experiments/research/run_model_startup.py"
 SPEC = importlib.util.spec_from_file_location("model_startup_runner", SCRIPT)
@@ -80,21 +81,32 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
     (model_dir / "weights.safetensors").write_bytes(b"public fixture")
     monkeypatch.setattr(runner, "git", lambda *args: "a" * 40 if args[0] == "rev-parse" else "")
     output_root = tmp_path / "runs"
-    assert runner.main([
-        "--model-dir", str(model_dir), "--model", "public-test-model",
-        "--model-revision", "fixed-test-revision", "--budget-authorization", "unit-test",
-        "--output-root", str(output_root),
-    ]) == 0
-    run, = output_root.iterdir()
-    record = json.loads((run / "manifest.json").read_text())
-    raw = json.loads((run / "raw.json").read_text())
-    validate_record(record, json.loads(runner.SCHEMA.read_text()), run)
-    assert record["status"] == "completed"
-    assert raw["output_tokens"] == 1
-    assert raw["first_token_latency_s"] >= 0
-    assert [sample["phase"] for sample in raw["phases"]] == [
-        "tokenizer_load", "model_load", "initialize", "host_to_device",
-        "input_prepare", "warmup", "input_prepare", "first_token",
-    ]
-    assert len(raw["model_files"]) == 2
-    assert str(model_dir) not in json.dumps(record)
+    manifests = []
+    for _ in range(2):
+        previous_runs = set(output_root.iterdir()) if output_root.exists() else set()
+        assert runner.main([
+            "--model-dir", str(model_dir), "--model", "public-test-model",
+            "--model-revision", "fixed-test-revision", "--budget-authorization", "unit-test",
+            "--output-root", str(output_root),
+        ]) == 0
+        new_runs = set(output_root.iterdir()) - previous_runs
+        assert len(new_runs) == 1
+        run, = new_runs
+        manifests.append(run / "manifest.json")
+        record = json.loads(manifests[-1].read_text())
+        raw = json.loads((run / "raw.json").read_text())
+        validate_record(record, json.loads(runner.SCHEMA.read_text()), run)
+        assert record["status"] == "completed"
+        assert raw["output_tokens"] == 1
+        assert raw["first_token_latency_s"] >= 0
+        assert [sample["phase"] for sample in raw["phases"]] == [
+            "tokenizer_load", "model_load", "initialize", "host_to_device",
+            "input_prepare", "warmup", "input_prepare", "first_token",
+        ]
+        assert len(raw["model_files"]) == 2
+        assert str(model_dir) not in json.dumps(record)
+    result = summarize_startup_runs(
+        manifests, json.loads(runner.SCHEMA.read_text()), min_trials=2,
+    )
+    assert result["sample_count"] == 2
+    assert result["phases"]["first_token_latency_end_to_end"]["count"] == 2

@@ -42,3 +42,16 @@ measurements, not physical storage or GPU counters. Compare them with
 independent system evidence before attributing a bottleneck. This workload
 does not measure compile-cache performance, pageable versus pinned controls,
 checkpoint restoration, instrumentation overhead or diagnostic accuracy.
+
+After at least five trials from matching manifests, validate and summarize the
+cohort with:
+
+```bash
+python -m datapath_doctor.model_startup_analysis \
+  --schema experiments/research/experiment-record.schema.json \
+  --runs /persistent/research-runs/*/manifest.json
+```
+
+The summary retains run IDs and raw checksums and reports median, MAD and range
+for each stage and the end-to-end first-token interval. It makes no root-cause
+or statistical-significance claim.

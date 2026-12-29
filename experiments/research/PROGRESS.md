@@ -76,14 +76,32 @@ paper submission has been performed.
   CPU load, CUDA initialization, synchronized device transfer, warmup and a
   one-token request. A fake-framework software workflow test verifies the
   recorded evidence without claiming GPU performance. Added the runner's
-  measurement boundary to `MODEL_STARTUP.md`. This increment is awaiting
-  commit and GPU-host validation.
+  measurement boundary to `MODEL_STARTUP.md`. Commit `ecd4210` passed 133
+  tests on the GPU host.
+- Completed five fresh-process full Qwen2.5-0.5B startup trials at the same
+  revision and dtype. Every run returned one generated token and recorded
+  1,006,013,440 bytes peak allocated GPU memory. Median / MAD / min–max:
+  tokenizer load 0.307688 / 0.002317 / 0.305372–0.455555 s; CPU model load
+  4.202280 / 0.057639 / 4.134417–6.609711 s; CUDA initialization 0.025446 /
+  0.000163 / 0.025155–0.025611 s; synchronized model transfer 0.261626 /
+  0.002513 / 0.259113–0.267008 s; warmup 0.320958 / 0.014084 /
+  0.305197–0.487916 s; measured first-token generation 0.019869 / 0.000146 /
+  0.019724–0.020275 s; end-to-end first token after warmup 0.020228 /
+  0.000142 / 0.020086–0.020636 s. Cache state remains unknown. The first run
+  is slower in tokenizer, model loading and warmup, which is preserved in the
+  ranges; no cache-state cause is inferred.
+- Raw startup records are in
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/qwen-0.5b-startup/`.
+  The per-run inventory hash for `model.safetensors` matches the previously
+  recorded checkpoint digest.
+- Added `model_startup_analysis.py` locally to validate repeated startup
+  manifests and calculate robust descriptive statistics. Its software tests
+  pass; commit and GPU-host CLI validation are pending.
 
 ## Next steps
 
-1. Commit and validate the startup runner on the GPU host, then run a full
-   public 0.5B model startup and first-token smoke workload on the existing
-   allocation, recording model/tokenizer revision and all stage times.
+1. Commit and validate the startup cohort analyzer, then regenerate the
+   persistent five-run summary from manifest and raw checksums.
 2. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
    independent guest block-I/O evidence. Label page-cache state only when
    independently verified.

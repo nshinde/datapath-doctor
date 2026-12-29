@@ -281,6 +281,30 @@ filesystem; see `experiments/research/PROGRESS.md` for their location and the
 next experiments. The analysis CLI can summarize a single verified cohort by
 omitting `--candidate`.
 
+The follow-on full-model startup cohort used the same checkpoint and tokenizer
+revision in five fresh processes, loading with Transformers 4.57.6 and fp16 on
+the same A100 guest. Each run made one warmup request and then generated one
+token. Median/MAD/range results were:
+
+| Stage | Median | MAD | Min–max |
+|---|---:|---:|---:|
+| Tokenizer load | 0.308 s | 0.0023 s | 0.305–0.456 s |
+| CPU model load | 4.202 s | 0.0576 s | 4.134–6.610 s |
+| CUDA initialization | 0.0254 s | 0.00016 s | 0.0252–0.0256 s |
+| Model transfer plus completion wait | 0.262 s | 0.0025 s | 0.259–0.267 s |
+| One-token warmup request | 0.321 s | 0.0141 s | 0.305–0.488 s |
+| First-token request after warmup | 0.0202 s | 0.00014 s | 0.0201–0.0206 s |
+
+The first-token interval includes tokenization, request tensor transfer,
+generation and synchronization. All five runs returned exactly one token;
+peak allocated GPU memory was 1,006,013,440 bytes in each run. The wider
+first-run tokenizer, CPU-load and warmup times remain in the reported ranges;
+these results are a five-run pilot on one VM, not a population estimate. The
+runner and verified cohort analysis are documented in
+[`experiments/research/MODEL_STARTUP.md`](experiments/research/MODEL_STARTUP.md).
+These timing observations do not independently establish storage or GPU
+hardware bottlenecks and do not estimate diagnostic accuracy.
+
 ## Wiring it into a training job
 
 `DataLoaderProfiler` wraps any DataLoader-like iterable and records how long

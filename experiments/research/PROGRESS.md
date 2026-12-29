@@ -64,24 +64,26 @@ paper submission has been performed.
 
 ## In progress
 
-- Added a baseline-only, checksum-validating cohort summary API and tests so a
-  five-run baseline can be analyzed reproducibly without constructing a fake
-  comparison cohort. Local validation and publication of this increment are
-  pending.
+- The baseline-only, checksum-validating cohort summary API is committed as
+  `8a92533` and pushed to the research branch. Its local regression suite gave
+  126 passed, 2 skipped; the GPU-host suite gave 128 passed. The updated CLI
+  regenerated the five-run summary from the persistent raw manifests with
+  matching statistics.
+- Installed Transformers 4.57.6 in the isolated host environment and fetched
+  the Qwen tokenizer/config files at the pinned revision. Full model startup
+  and first-token measurement have not yet run.
 
 ## Next steps
 
-1. Finish tests for the baseline-only summary and regenerate the persistent
-   baseline summary with the committed analysis CLI.
-2. Run a full public 0.5B model startup and first-token smoke workload on the
+1. Run a full public 0.5B model startup and first-token smoke workload on the
    existing allocation, recording model/tokenizer revision and all stage times.
-3. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
+2. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
    independent guest block-I/O evidence. Label page-cache state only when
    independently verified.
-4. Decide whether the pilot variance warrants more baseline trials; then
+3. Decide whether the pilot variance warrants more baseline trials; then
    progress to a public 7B workload if it fits the current allocation.
-5. Before any contention or other fault experiment, prepare its scope, target,
+4. Before any contention or other fault experiment, prepare its scope, target,
    duration, resource ceiling and rollback, then obtain explicit approval.
-6. Add independent measurement and fault labels before reporting causal
+5. Add independent measurement and fault labels before reporting causal
    diagnostic accuracy, false positives, detection latency or instrumentation
    overhead. Keep paper claims gated on those data.

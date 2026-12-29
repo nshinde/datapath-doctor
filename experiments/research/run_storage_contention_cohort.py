@@ -97,7 +97,7 @@ def balanced_order(repetitions, seed):
 
 
 def run_trial(condition, block, model_args, output_root, target_cpus,
-              helper_cpu, payload, dev):
+              helper_cpu, payload, dev, authorization):
     run_id = uuid.uuid4().hex
     run = output_root / f"{block:02d}-{condition}-{run_id}"
     run.mkdir(parents=True, exist_ok=False)
@@ -145,6 +145,14 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
             stop_process(target)
             out, err, status = "", "target exceeded 30-second cap\n", "timeout"
     finally:
+        # Let the finite-count helper finish its remaining direct reads, but
+        # bound post-target work. If it exceeds 1.5 seconds, stop only its
+        # process group and preserve the partial/unverified record.
+        if helper and helper.poll() is None:
+            try:
+                helper.wait(timeout=1.5)
+            except subprocess.TimeoutExpired:
+                pass
         stop_process(helper)
         stop_process(target)
     elapsed = time.monotonic() - t0
@@ -199,11 +207,11 @@ def run_trial(condition, block, model_args, output_root, target_cpus,
                             "kind": "bounded_o_direct_read_contention" if condition == "fault" else None,
                             "parameters": {"maximum_bytes": MAX_FAULT_BYTES, "helper_nice": 10,
                                            "helper_cpu": helper_cpu} if condition == "fault" else {},
-                            "authorization": "pending user approval" if condition == "fault" else "not_applicable",
+                            "authorization": authorization if condition == "fault" else "not_applicable",
                             "isolation": "one finite-count child helper on a separate CPU; model process affinity fixed",
                             "rollback": "terminate only recorded child process groups; no host settings changed"},
         "artifacts": [],
-        "resource_use": {"budget_authorization": "existing user-approved GPU allocation",
+        "resource_use": {"budget_authorization": authorization,
                          "duration_seconds": elapsed, "cpu_hours": None, "gpu_hours": None,
                          "memory_peak_bytes": child.get("resource_use", {}).get("memory_peak_bytes") if child else None},
         "limitations": ["Model weight cache state is unknown.",
@@ -265,7 +273,8 @@ def main(argv=None):
     print(f"Cohort: {cohort}", flush=True)
     for block, condition in order:
         result = run_trial(condition, block, model_args, cohort, target_cpus,
-                           helpers[0], args.payload.resolve(), dev)
+                           helpers[0], args.payload.resolve(), dev,
+                           args.budget_authorization)
         results.append(result)
         write_json(cohort / "cohort-progress.json", {"cohort_id": cohort_id, "seed": args.seed,
                     "order": order, "results": results, "payload_bytes_cap_per_fault": MAX_FAULT_BYTES})

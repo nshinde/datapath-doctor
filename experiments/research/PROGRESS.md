@@ -97,6 +97,18 @@ paper submission has been performed.
   Until a reply, no storage/CPU/memory/GPU contention or application delay
   injection will run. The proposed resource limits and cleanup are in the
   pending authorization request.
+- Added `inference_diagnostics.py`, a baseline-relative prototype with
+  explicit observed/missing/unsupported signals, robust median/MAD bands,
+  evidence-backed root-cause candidates, contributing factors, lifecycle
+  symptoms and abstention. Unit tests cover calibration, corroboration,
+  unsupported virtiofs telemetry and symptom-only outcomes. It has not been
+  connected to aligned live telemetry or evaluated against fault labels.
+- Extended Qwen startup records with CUDA-event intervals for device transfer,
+  warmup and first-token work, and a readiness timestamp after synchronized
+  warmup. Extended CogVideoX records with CUDA-event intervals for transfer
+  and generation, plus readiness and generation-start timestamps. Host phase
+  timing remains separate from event interval and completion wait. Runner
+  software workflow tests pass; no new GPU run has yet measured these fields.
 
 - The baseline-only, checksum-validating cohort summary API is committed as
   `8a92533` and pushed to the research branch. Its local regression suite gave
@@ -172,18 +184,13 @@ paper submission has been performed.
 
 ## Next steps
 
-1. Add cross-layer inference diagnostic records and rules with explicit
-   evidence quality, unsupported signals and abstention. Use baseline-relative
-   calibration and independent corroborating sensors rather than fixed
-   workload thresholds.
+1. Connect the diagnostic rules to aligned lifecycle and subsystem telemetry.
 2. Implement controlled fault runners with independent subsystem telemetry.
    Execute them only after the requested bounded pilot is explicitly
    authorized; retain randomized/balanced baseline, fault and recovery runs.
 3. Separate development and held-out cohorts, then calculate localization
    metrics against verified injected labels. Compare timing-only and
    independent-threshold baselines and paired instrumentation overhead.
-4. Add CUDA-event measurements for device execution where available and
-   preserve host submission and synchronization times as separate phases.
-5. Repeat CogVideoX-2B trials and extend lifecycle/session telemetry where the
+4. Repeat CogVideoX-2B trials and extend lifecycle/session telemetry where the
    remaining allocation permits. Investigate compile/snapshot only after the
    core held-out diagnostic evaluation.

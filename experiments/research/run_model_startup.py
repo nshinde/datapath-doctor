@@ -119,7 +119,9 @@ def main(argv=None):
     raw = {"error_type": None, "phases": [], "model_files": [],
            "input_tokens": None, "output_tokens": None,
            "first_token_latency_s": None, "gpu_allocated_peak_bytes": None,
-           "cuda_event_durations": []}
+           "cuda_event_durations": [],
+           "lifecycle": {"model_ready_elapsed_s": None,
+                         "request_start_elapsed_s": None}}
     exit_code = 0
     try:
         import torch
@@ -197,7 +199,9 @@ def main(argv=None):
 
         warmup_operation, warmup_complete = cuda_event_window("warmup", generate_one)
         profiler.measure("warmup", warmup_operation, wait_for_completion=warmup_complete)
+        raw["lifecycle"]["model_ready_elapsed_s"] = time.perf_counter() - start
         request_start = time.perf_counter()
+        raw["lifecycle"]["request_start_elapsed_s"] = request_start - start
         measured_inputs = profiler.measure(
             "input_prepare", lambda: tokenizer(args.prompt, return_tensors="pt"),
         )

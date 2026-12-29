@@ -50,9 +50,11 @@ abstention performance, or overhead until approved intervention/recovery
 trials and independent subsystem measurements exist. Do not tune the rule set
 on held-out data.
 
-The existing Qwen startup runner now records CUDA stream-event intervals for
-model transfer, warmup and first-token operations, alongside host wall time
-and explicit completion wait. CUDA events measure the recorded stream interval;
-they do not independently prove physical link traffic or explain a slow
-transfer. The current CogVideoX runner remains wall-clock based until its
-corresponding event instrumentation is added.
+The Qwen startup runner records CUDA stream-event intervals for model
+transfer, warmup and first-token operations, alongside host wall time and
+explicit completion wait. The CogVideoX runner records event intervals for
+model transfer and generation. Both capture a model-ready timestamp; Qwen
+readiness follows one synchronized warmup, while video readiness follows
+pipeline transfer and runtime setup. CUDA events measure the recorded stream
+interval; they do not independently prove physical link traffic or explain a
+slow transfer.

@@ -40,9 +40,10 @@ wait. The Qwen startup runner now brackets host-to-device transfer, warmup and
 first-token work with CUDA stream events and records event duration after an
 explicit synchronization. Host wall time, event interval and completion wait
 remain separate observations: none alone identifies a physical link or
-storage cause. A video runner measures pipeline load, device transfer,
-generation and artifact encoding; CUDA-event instrumentation for that runner
-is still pending.
+storage cause. The CogVideoX runner records CUDA-event intervals for device
+transfer and generation, plus model-ready and generation-start timestamps.
+Qwen readiness is marked after its synchronized warmup; CogVideoX readiness is
+marked after pipeline transfer and runtime setup.
 
 Every experiment run has a unique manifest and raw output, records source
 revision, public model revision, environment, workload parameters, status and

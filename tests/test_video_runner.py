@@ -23,12 +23,23 @@ def fake_framework(monkeypatch):
     torch.float16 = "fp16"
     torch.inference_mode = nullcontext
     torch.Generator = lambda device: types.SimpleNamespace(manual_seed=lambda seed: "seeded")
+    class Event:
+        def __init__(self, enable_timing):
+            self.enable_timing = enable_timing
+
+        def record(self):
+            pass
+
+        def elapsed_time(self, other):
+            return 500.0
+
     torch.cuda = types.SimpleNamespace(
         is_available=lambda: True, init=lambda: None,
         get_device_properties=lambda index: types.SimpleNamespace(total_memory=40_000_000_000),
         get_device_name=lambda index: "test GPU", device_count=lambda: 1,
         reset_peak_memory_stats=lambda index: None,
         synchronize=lambda index: None, max_memory_allocated=lambda index: 12345,
+        Event=Event,
     )
 
     class Pipeline:
@@ -83,6 +94,13 @@ def test_video_runner_records_generation_and_video_artifact(tmp_path, monkeypatc
     assert record["status"] == "completed"
     assert raw["frame_count"] == 13
     assert raw["video_bytes"] == len(b"synthetic-video")
+    assert [event["phase"] for event in raw["cuda_event_durations"]] == [
+        "host_to_device", "video_generation",
+    ]
+    assert all(event["device_execution_s"] == 0.5
+               for event in raw["cuda_event_durations"])
+    assert raw["lifecycle"]["model_ready_elapsed_s"] is not None
+    assert raw["lifecycle"]["generation_start_elapsed_s"] is not None
     assert [item["path"] for item in raw["model_files"]] == ["model_index.json", "vae/config.json"]
     assert [item["role"] for item in record["artifacts"]] == ["raw_output", "other"]
 

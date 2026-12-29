@@ -123,7 +123,9 @@ def main(argv=None):
     write_json(run / "manifest.json", record)
     raw = {"error_type": None, "phases": [], "model_files": [],
            "frame_count": None, "video_bytes": None, "video_sha256": None,
-           "gpu_allocated_peak_bytes": None}
+           "gpu_allocated_peak_bytes": None, "cuda_event_durations": [],
+           "lifecycle": {"model_ready_elapsed_s": None,
+                         "generation_start_elapsed_s": None}}
     exit_code = 0
     try:
         import torch
@@ -155,20 +157,49 @@ def main(argv=None):
         except (OSError, subprocess.SubprocessError, IndexError):
             software["nvidia_driver"] = "unavailable"
         torch.cuda.reset_peak_memory_stats(0)
-        pipe = profiler.measure(
+
+        def cuda_event_window(name, operation):
+            start_event = torch.cuda.Event(enable_timing=True)
+            end_event = torch.cuda.Event(enable_timing=True)
+
+            def invoke():
+                start_event.record()
+                result = operation()
+                end_event.record()
+                return result
+
+            def complete():
+                torch.cuda.synchronize(0)
+                raw["cuda_event_durations"].append({
+                    "phase": name,
+                    "device_execution_s": start_event.elapsed_time(end_event) / 1000.0,
+                    "scope": "recorded CUDA stream event interval after completion sync",
+                })
+            return invoke, complete
+
+        transfer_operation, transfer_complete = cuda_event_window(
             "host_to_device", lambda: pipe.to("cuda:0"),
-            wait_for_completion=lambda: torch.cuda.synchronize(0),
+        )
+        pipe = profiler.measure(
+            "host_to_device", transfer_operation,
+            wait_for_completion=transfer_complete,
         )
         pipe.vae.enable_slicing()
         pipe.vae.enable_tiling()
+        raw["lifecycle"]["model_ready_elapsed_s"] = time.perf_counter() - start
         generator = torch.Generator(device="cuda").manual_seed(args.seed)
         with torch.inference_mode():
-            result = profiler.measure(
+            generation_operation, generation_complete = cuda_event_window(
                 "video_generation",
                 lambda: pipe(prompt=args.prompt, num_videos_per_prompt=1,
                              num_inference_steps=args.steps, num_frames=args.frames,
                              guidance_scale=6, generator=generator),
-                wait_for_completion=lambda: torch.cuda.synchronize(0),
+            )
+            raw["lifecycle"]["generation_start_elapsed_s"] = time.perf_counter() - start
+            result = profiler.measure(
+                "video_generation",
+                generation_operation,
+                wait_for_completion=generation_complete,
             )
         frames = result.frames[0]
         if len(frames) != args.frames:
@@ -198,7 +229,10 @@ def main(argv=None):
                 {"name": sample.phase + "_wall_time", "value": sample.total_duration_s,
                  "unit": "s", "measurement_kind": "software_measurement", "sample_count": 1}
                 for sample in profiler.samples if sample.success
-            ]
+            ] + [{"name": "cuda_event_" + event["phase"],
+                 "value": event["device_execution_s"], "unit": "s",
+                 "measurement_kind": "software_measurement", "sample_count": 1}
+                for event in raw["cuda_event_durations"]]
         write_json(run / "raw.json", raw)
         record["artifacts"].append({"path": "raw.json", "role": "raw_output",
                                     "sha256": sha256_file(run / "raw.json")})

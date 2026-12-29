@@ -305,6 +305,30 @@ runner and verified cohort analysis are documented in
 These timing observations do not independently establish storage or GPU
 hardware bottlenecks and do not estimate diagnostic accuracy.
 
+### Initial 7B startup pilot
+
+The same runner loaded public Apache-2.0 `Qwen/Qwen2.5-7B` in FP16 from four
+safetensors shards totaling 15,231,271,888 bytes. Five fresh-process runs used
+pinned revision `d149729398750b98c0af14eb82c78cfe92750796`. All five loaded and
+returned one token without an out-of-memory failure; peak allocated GPU memory
+was 15,286,414,336 bytes in every run.
+
+| Stage | Median | MAD | Min–max |
+|---|---:|---:|---:|
+| Tokenizer load | 0.309 s | 0.0025 s | 0.307–0.384 s |
+| CPU model load | 10.474 s | 0.0159 s | 10.458–31.178 s |
+| CUDA initialization | 0.0254 s | 0.00006 s | 0.0252–0.0254 s |
+| Model transfer plus completion wait | 2.385 s | 0.0087 s | 2.322–2.416 s |
+| One-token warmup request | 0.233 s | 0.0044 s | 0.228–0.241 s |
+| First-token request after warmup | 0.0246 s | 0.00027 s | 0.0244–0.0253 s |
+
+The CPU model-load range includes a 31.18 s first run; it remains included in
+the range and is not attributed to page cache because cache residency was not
+measured. These are software phase timings from one virtualized host and a
+single short prompt, not fleet or serving performance estimates. Raw data and
+the verified cohort summary are on persistent storage under
+`runs/qwen-7b-startup/` in the instance research directory.
+
 ## Wiring it into a training job
 
 `DataLoaderProfiler` wraps any DataLoader-like iterable and records how long

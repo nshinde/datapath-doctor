@@ -16,7 +16,7 @@ PHASES = frozenset({
     "storage_read", "deserialize", "host_allocate", "host_to_device",
     "device_to_device", "initialize", "compile", "warmup",
     "snapshot", "restore", "tokenizer_load", "model_load",
-    "input_prepare", "first_token", "other",
+    "input_prepare", "first_token", "video_generation", "artifact_encode", "other",
 })
 
 

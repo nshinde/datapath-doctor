@@ -99,16 +99,40 @@ paper submission has been performed.
   suite passed 133 tests, and the committed CLI validated all five startup
   manifests, raw checksums, phase sequences, model file hashes and matching
   configuration before reproducing the recorded medians, MADs and ranges.
+- Completed the same five-run startup/first-token baseline with public
+  Apache-2.0 Qwen2.5-7B at revision
+  `d149729398750b98c0af14eb82c78cfe92750796` (four shards, 15,231,271,888
+  bytes), Transformers 4.57.6, FP16, on the same A100. All five runs returned
+  one token; peak allocated GPU memory was 15,286,414,336 bytes each. The
+  verified CLI cohort summary is at
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/qwen-7b-startup/startup-summary.json`.
+  Median / MAD / min–max: tokenizer load 0.309037 / 0.002481 /
+  0.306556–0.384080 s; CPU model load 10.473760 / 0.015918 /
+  10.457842–31.178184 s; CUDA initialization 0.025354 / 0.000062 /
+  0.025161–0.025416 s; synchronized model transfer 2.385181 / 0.008658 /
+  2.321522–2.415508 s; warmup 0.232758 / 0.004437 / 0.228321–0.240935 s;
+  end-to-end first token after warmup 0.024644 / 0.000271 /
+  0.024373–0.025344 s. The 31.18 s model-load maximum remains included;
+  cache state is unknown and no cause is assigned.
+- Began video workload feasibility. Upstream model metadata identifies public
+  Apache-2.0 CogVideoX-2B, revision
+  `1137dacfc2c9c012bed6a0793f4ecf2ca8e7ba01`. Pinned model components are on
+  the persistent filesystem. The isolated environment uses Diffusers 0.37.1,
+  Accelerate 1.16.0 and imageio-ffmpeg, with the existing host PyTorch. The
+  `run_video_generation.py` runner and software tests are added locally; a GPU
+  generation has not yet been run.
 
 ## Next steps
 
-1. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
+1. Validate and commit the CogVideoX runner, then perform one bounded
+   text-to-video feasibility generation and record its full output artifact.
+2. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
    independent guest block-I/O evidence. Label page-cache state only when
    independently verified.
-2. Decide whether the pilot variance warrants more baseline trials; then
-   progress to a public 7B workload if it fits the current allocation.
-3. Before any contention or other fault experiment, prepare its scope, target,
+3. Decide whether the 0.5B and 7B pilot variance warrants additional baseline
+   trials before building cross-workload comparisons.
+4. Before any contention or other fault experiment, prepare its scope, target,
    duration, resource ceiling and rollback, then obtain explicit approval.
-4. Add independent measurement and fault labels before reporting causal
+5. Add independent measurement and fault labels before reporting causal
    diagnostic accuracy, false positives, detection latency or instrumentation
    overhead. Keep paper claims gated on those data.

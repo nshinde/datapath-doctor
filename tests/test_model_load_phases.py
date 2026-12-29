@@ -109,7 +109,8 @@ def test_invalid_phase_or_callback():
     assert profiler.samples == ()
 
 
-@pytest.mark.parametrize("phase", ["tokenizer_load", "model_load", "input_prepare", "first_token"])
+@pytest.mark.parametrize("phase", ["tokenizer_load", "model_load", "input_prepare",
+                                  "first_token", "video_generation", "artifact_encode"])
 def test_inference_startup_stages_are_instrumentable(phase):
     profiler = ModelLoadPhaseProfiler()
     profiler.measure(phase, lambda: None)

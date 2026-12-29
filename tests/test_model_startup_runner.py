@@ -31,6 +31,16 @@ def fake_framework(monkeypatch):
     torch.version = types.SimpleNamespace(cuda="test-cuda")
     torch.float16, torch.bfloat16 = "fp16", "bf16"
     torch.inference_mode = nullcontext
+    class Event:
+        def __init__(self, enable_timing):
+            self.enable_timing = enable_timing
+
+        def record(self):
+            pass
+
+        def elapsed_time(self, other):
+            return 0.25
+
     torch.cuda = types.SimpleNamespace(
         is_available=lambda: True, init=lambda: None,
         get_device_properties=lambda index: types.SimpleNamespace(total_memory=40_000_000_000),
@@ -38,6 +48,7 @@ def fake_framework(monkeypatch):
         reset_peak_memory_stats=lambda index: None,
         synchronize=lambda index: None,
         max_memory_allocated=lambda index: 4096,
+        Event=Event,
     )
 
     class Tokenizer:
@@ -99,6 +110,11 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
         assert record["status"] == "completed"
         assert raw["output_tokens"] == 1
         assert raw["first_token_latency_s"] >= 0
+        assert [event["phase"] for event in raw["cuda_event_durations"]] == [
+            "host_to_device", "warmup", "first_token",
+        ]
+        assert all(event["device_execution_s"] == 0.00025
+                   for event in raw["cuda_event_durations"])
         assert [sample["phase"] for sample in raw["phases"]] == [
             "tokenizer_load", "model_load", "initialize", "host_to_device",
             "input_prepare", "warmup", "input_prepare", "first_token",

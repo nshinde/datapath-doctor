@@ -635,6 +635,15 @@ queue, reduced GPU utilization and throughput, and triggered the expected
 high-confidence DPD-001/DPD-004/DPD-007 diagnosis before recovery returned the
 input path to healthy behavior.
 
+Inference research is documented under `experiments/research/`. The
+guest-visible cache calibration runner and its conservative interpretation
+are described in `STORAGE_OBSERVABILITY.md`; attached virtiofs cache states
+remain unknown because guest mincore, task `read_bytes`, and block counters do
+not expose a reliable fetch signal there. The initial baseline-calibrated
+inference candidate engine is described in `INFERENCE_DIAGNOSTICS.md`. It is
+not yet evaluated for diagnostic accuracy; fault-injection runs require
+explicit authorization and independent subsystem telemetry.
+
 ## Development
 
 ```bash

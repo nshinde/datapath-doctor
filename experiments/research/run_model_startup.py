@@ -118,7 +118,8 @@ def main(argv=None):
     write_json(run / "manifest.json", record)
     raw = {"error_type": None, "phases": [], "model_files": [],
            "input_tokens": None, "output_tokens": None,
-           "first_token_latency_s": None, "gpu_allocated_peak_bytes": None}
+           "first_token_latency_s": None, "gpu_allocated_peak_bytes": None,
+           "cuda_event_durations": []}
     exit_code = 0
     try:
         import torch
@@ -157,9 +158,32 @@ def main(argv=None):
                         gpu_visible_count=torch.cuda.device_count(),
                         gpu_memory_bytes=props.total_memory)
         torch.cuda.reset_peak_memory_stats(0)
-        model = profiler.measure(
+
+        def cuda_event_window(name, operation):
+            start_event = torch.cuda.Event(enable_timing=True)
+            end_event = torch.cuda.Event(enable_timing=True)
+
+            def invoke():
+                start_event.record()
+                result = operation()
+                end_event.record()
+                return result
+
+            def complete():
+                torch.cuda.synchronize(0)
+                raw["cuda_event_durations"].append({
+                    "phase": name,
+                    "device_execution_s": start_event.elapsed_time(end_event) / 1000.0,
+                    "scope": "recorded CUDA stream event interval after completion sync",
+                })
+            return invoke, complete
+
+        transfer_operation, transfer_complete = cuda_event_window(
             "host_to_device", lambda: model.to("cuda:0"),
-            wait_for_completion=lambda: torch.cuda.synchronize(0),
+        )
+        model = profiler.measure(
+            "host_to_device", transfer_operation,
+            wait_for_completion=transfer_complete,
         )
 
         inputs = profiler.measure("input_prepare", lambda: tokenizer(args.prompt, return_tensors="pt"))
@@ -171,18 +195,17 @@ def main(argv=None):
                 return model.generate(**device_inputs, max_new_tokens=1, do_sample=False,
                                       use_cache=True, pad_token_id=tokenizer.eos_token_id)
 
-        profiler.measure("warmup", generate_one,
-                         wait_for_completion=lambda: torch.cuda.synchronize(0))
+        warmup_operation, warmup_complete = cuda_event_window("warmup", generate_one)
+        profiler.measure("warmup", warmup_operation, wait_for_completion=warmup_complete)
         request_start = time.perf_counter()
         measured_inputs = profiler.measure(
             "input_prepare", lambda: tokenizer(args.prompt, return_tensors="pt"),
         )
         raw["input_tokens"] = int(measured_inputs["input_ids"].shape[-1])
         device_inputs = {name: tensor.to("cuda:0") for name, tensor in measured_inputs.items()}
-        output = profiler.measure(
-            "first_token", generate_one,
-            wait_for_completion=lambda: torch.cuda.synchronize(0),
-        )
+        token_operation, token_complete = cuda_event_window("first_token", generate_one)
+        output = profiler.measure("first_token", token_operation,
+                                  wait_for_completion=token_complete)
         raw["first_token_latency_s"] = time.perf_counter() - request_start
         raw["output_tokens"] = int(output.shape[-1] - measured_inputs["input_ids"].shape[-1])
         raw["gpu_allocated_peak_bytes"] = int(torch.cuda.max_memory_allocated(0))
@@ -207,7 +230,10 @@ def main(argv=None):
                 {"name": sample.phase + "_wall_time", "value": sample.total_duration_s,
                  "unit": "s", "measurement_kind": "software_measurement", "sample_count": 1}
                 for sample in profiler.samples if sample.success
-            ] + [{"name": "first_token_latency", "value": raw["first_token_latency_s"],
+            ] + [{"name": "cuda_event_" + event["phase"],
+                 "value": event["device_execution_s"], "unit": "s",
+                 "measurement_kind": "software_measurement", "sample_count": 1}
+                for event in raw["cuda_event_durations"]] + [{"name": "first_token_latency", "value": raw["first_token_latency_s"],
                  "unit": "s", "measurement_kind": "software_measurement", "sample_count": 1}]
         write_json(run / "raw.json", raw)
         record["artifacts"].append({"path": "raw.json", "role": "raw_output",

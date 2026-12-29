@@ -31,6 +31,48 @@ characterize cases in which measurements are insufficient to identify a cause.
 Results for the inference evaluation remain to be collected. No performance
 improvement, cross-platform support or production deployment is claimed here.
 
+## Draft system design and methodology (verified implementation only)
+
+Datapath Doctor retains its existing training telemetry and rule interface and
+adds a sequential model-loading phase profiler. The profiler records host
+operation duration separately from an optional caller-provided completion
+wait. The Qwen startup runner now brackets host-to-device transfer, warmup and
+first-token work with CUDA stream events and records event duration after an
+explicit synchronization. Host wall time, event interval and completion wait
+remain separate observations: none alone identifies a physical link or
+storage cause. A video runner measures pipeline load, device transfer,
+generation and artifact encoding; CUDA-event instrumentation for that runner
+is still pending.
+
+Every experiment run has a unique manifest and raw output, records source
+revision, public model revision, environment, workload parameters, status and
+resource use, and hashes artifacts. Validators check schema, checksums and
+selected semantic constraints. Repeated-run analysis reports medians, median
+absolute deviations and ranges while retaining failed runs and outliers. The
+inference diagnostic prototype fits median/MAD bands from at least five
+healthy development observations per metric, marks unavailable signals
+explicitly, and requires an elevated phase plus corroborating subsystem
+evidence before emitting a root-cause candidate. An unsupported subsystem
+causes abstention; a slow lifecycle interval without localization remains a
+symptom. The rule prototype has not been evaluated against real fault labels.
+
+On the A100 guest, ext4 task I/O counters and mincore agreed for a dedicated
+file after per-file cache advice and a subsequent warm read. On virtiofs,
+mincore remained zero and task `read_bytes` remained zero during complete
+reads, while `rchar` advanced and no guest block device or available FUSE
+tracepoint set was exposed. Accordingly, cache state for attached storage is
+unknown. The guest cannot establish host-side virtiofs cache state or physical
+remote request latency, so those signals are excluded from causal claims.
+
+The scientific evaluation will use randomized or balanced baseline, fault and
+recovery trials, independent subsystem telemetry, and a held-out condition
+set. The inference comparison will include phase-timing-only and
+independent-threshold baselines. Planned outcomes are precision, recall, F1,
+false-positive rate, top-k localization, abstention, detection latency and
+paired instrumentation overhead, with uncertainty intervals. No such
+diagnostic metrics are reported until intervention trials are authorized,
+completed and independently verified.
+
 ## Outline
 
 1. Introduction: input starvation and readiness delays; question, hypothesis and

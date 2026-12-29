@@ -1,0 +1,76 @@
+import pytest
+
+from datapath_doctor.inference_diagnostics import (
+    InferenceTrial,
+    RobustBand,
+    Signal,
+    diagnose,
+    fit_baseline,
+)
+
+
+def baseline_trials():
+    return [
+        InferenceTrial(
+            phase_s={"storage_read": value, "first_token": 0.02},
+            signals={
+                "storage_fetch_bytes": Signal(0.0, "proc_io", unit="bytes"),
+                "io_psi_some": Signal(0.0, "psi", unit="percent"),
+            }, trial_id=str(i),
+        )
+        for i, value in enumerate((1.0, 1.1, 0.9, 1.05, 0.95))
+    ]
+
+
+def test_robust_band_requires_independent_baseline_trials():
+    with pytest.raises(ValueError, match="five"):
+        RobustBand.fit([1, 2, 3, 4])
+    band = RobustBand.fit([1, 1.1, 0.9, 1.05, 0.95])
+    assert band.is_high_outlier(2.0)
+    assert not band.is_high_outlier(1.1)
+
+
+def test_fit_baseline_omits_unobservable_or_under_sampled_metrics():
+    trials = baseline_trials()[:4]
+    trials.append(InferenceTrial(
+        {"storage_read": 1.0},
+        {"storage_fetch_bytes": Signal(None, "virtiofs", "unsupported")},
+    ))
+    bands = fit_baseline(trials)
+    assert "phase.storage_read" in bands
+    assert "signal.storage_fetch_bytes" not in bands
+
+
+def test_correlated_phase_and_independent_io_signal_names_candidate():
+    baseline = fit_baseline(baseline_trials())
+    trial = InferenceTrial(
+        {"storage_read": 4.0},
+        {"storage_fetch_bytes": Signal(268435456.0, "proc_io", unit="bytes"),
+         "io_psi_some": Signal(0.0, "psi", unit="percent")},
+    )
+    findings = diagnose(trial, baseline)
+    storage = next(item for item in findings if item.category == "storage")
+    assert storage.classification == "root_cause_candidate"
+    assert storage.confidence == "corroborated"
+    assert storage.evidence["corroborating_signals"] == ["storage_fetch_bytes"]
+
+
+def test_virtiofs_unknown_cache_observability_forces_abstention():
+    baseline = fit_baseline(baseline_trials())
+    trial = InferenceTrial(
+        {"storage_read": 4.0},
+        {"storage_fetch_bytes": Signal(None, "proc_io", "unsupported", "bytes"),
+         "io_psi_some": Signal(None, "psi", "missing", "percent")},
+    )
+    storage = next(item for item in diagnose(trial, baseline) if item.category == "storage")
+    assert storage.classification == "abstain"
+    assert storage.confidence == "unsupported"
+
+
+def test_lifecycle_slowdown_without_subsystem_evidence_is_symptom():
+    trials = [InferenceTrial({"first_token": v}, {}) for v in (0.02, 0.021, 0.019, 0.02, 0.022)]
+    baseline = fit_baseline(trials)
+    findings = diagnose(InferenceTrial({"first_token": 0.2}, {}), baseline)
+    symptom = next(item for item in findings if item.category == "lifecycle_latency")
+    assert symptom.classification == "symptom"
+

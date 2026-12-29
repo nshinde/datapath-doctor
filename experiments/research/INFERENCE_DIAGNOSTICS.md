@@ -1,0 +1,58 @@
+# Inference diagnostic engine
+
+`datapath_doctor.inference_diagnostics` is an initial baseline-calibrated
+correlation layer for aligned inference lifecycle and subsystem measurements.
+It returns candidate classifications and includes the measurements that
+supported each result. A candidate is not a causal finding: controlled
+intervention and recovery labels are needed for scientific validation.
+
+## Evidence model
+
+Each trial supplies lifecycle phase durations and named signals. A signal is
+explicitly `observed`, `missing`, or `unsupported`; unsupported telemetry is
+never converted to a numeric zero. For an observed signal, callers include its
+source and unit. The engine fits a per-metric median and median absolute
+deviation (MAD) from at least five independent healthy development trials.
+An elevated value is an outlier when it exceeds the baseline median by more
+than a generic robust-score multiplier (default 3.5). The multiplier is a
+calibration parameter, not a workload-specific latency threshold. Freeze the
+development baseline and multiplier before held-out evaluation.
+
+## Current rules
+
+| Phase outlier | Corroborating outlier | Output |
+|---|---|---|
+| storage read | task storage fetch, I/O PSI, or device await | storage root-cause candidate |
+| deserialization | process CPU fraction or CPU PSI | CPU deserialization candidate |
+| host allocation | memory PSI or allocation stall | memory candidate |
+| host-to-device | CUDA event transfer interval or GPU copy utilization | transfer candidate |
+| compile | compile-cache miss or compiler work | compile candidate |
+| restore | restore I/O wait or task storage fetch | restore candidate |
+| device execution | CUDA event interval or GPU utilization | device-execution candidate |
+| request queue wait | active requests or queue depth | queueing candidate |
+
+With an elevated phase and observed but non-corroborating subsystem signals,
+the engine reports a contributing factor. With unavailable corroborating
+signals it abstains as unsupported. Elevated model load, warmup, first-token,
+or video-generation latency without a localized subsystem finding is reported
+as a lifecycle symptom. The current API does not infer causal edges between
+multiple simultaneous candidates, expose calibrated probabilities, or replace
+the existing training diagnosis interface.
+
+## Limitations and evaluation gate
+
+This is a software design and unit-tested implementation. It has not yet been
+connected to live aligned A100 telemetry, evaluated against fault labels, or
+tested on a held-out set. Current startup baselines provide repeated phase
+timing but not time-aligned CPU/memory/GPU/system telemetry. Do not report
+precision, recall, F1, false-positive rate, top-k accuracy, detection latency,
+abstention performance, or overhead until approved intervention/recovery
+trials and independent subsystem measurements exist. Do not tune the rule set
+on held-out data.
+
+The existing Qwen startup runner now records CUDA stream-event intervals for
+model transfer, warmup and first-token operations, alongside host wall time
+and explicit completion wait. CUDA events measure the recorded stream interval;
+they do not independently prove physical link traffic or explain a slow
+transfer. The current CogVideoX runner remains wall-clock based until its
+corresponding event instrumentation is added.

@@ -71,6 +71,33 @@ paper submission has been performed.
 
 ## In progress
 
+- Storage observability calibration is implemented by
+  `experiments/research/cache_calibration.py` and documented in
+  `STORAGE_OBSERVABILITY.md`. The A100 guest exposes the persistent path as
+  virtiofs (`rw,nosuid,nodev,relatime`) and `/home/ubuntu/inference-research`
+  on root ext4 (`rw,relatime,discard,errors=remount-ro,commit=30`). PSI and
+  task `/proc/self/io` are readable. Trace event enumeration was unavailable
+  at the checked tracefs paths, `/sys/fs/fuse/connections` is empty, and no
+  guest block counters are associated with virtiofs. This makes request
+  latency and physical attached-storage fetch unsupported by guest telemetry.
+- A non-disruptive, 256 MiB dedicated-file calibration completed at
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/cache-calibration/f84ef7b53d9a488c806b92ffe44ed99e/`.
+  On local ext4, per-file `POSIX_FADV_DONTNEED` resulted in 0/65,536 resident
+  pages; the following read returned 256 MiB, raised task `read_bytes` by
+  256 MiB and mincore to 65,536/65,536. A subsequent read saw all pages
+  resident and zero `read_bytes`. Both guest cache conditions are verified
+  for this isolated file and run. On virtiofs, `rchar` increased by 256 MiB
+  for each read, while `read_bytes` remained zero, mincore remained zero,
+  and guest block counters were unavailable. Both attached cache states are
+  `unknown`; first and primed read times (2.222 s and 0.137 s) are recorded
+  only with unknown cache state. No matched-cache local/attached comparison
+  or storage bottleneck conclusion is supported. Calibration and signal
+  tests passed; the A100 suite passed 143 tests.
+- Requested explicit authorization for a bounded fault-injection pilot.
+  Until a reply, no storage/CPU/memory/GPU contention or application delay
+  injection will run. The proposed resource limits and cleanup are in the
+  pending authorization request.
+
 - The baseline-only, checksum-validating cohort summary API is committed as
   `8a92533` and pushed to the research branch. Its local regression suite gave
   126 passed, 2 skipped; the GPU-host suite gave 128 passed. The updated CLI
@@ -145,13 +172,18 @@ paper submission has been performed.
 
 ## Next steps
 
-1. Identify an independent guest-visible cache or I/O signal for the virtiofs
-   mount before comparing it with the ext4 copy. If no such signal is available,
-   keep the path cohorts separate and report that limitation.
-2. Decide whether the 0.5B and 7B pilot variance warrants additional baseline
-   trials before building cross-workload comparisons.
-3. Before any contention or other fault experiment, prepare its scope, target,
-   duration, resource ceiling and rollback, then obtain explicit approval.
-4. Add independent measurement and fault labels before reporting causal
-   diagnostic accuracy, false positives, detection latency or instrumentation
-   overhead. Keep paper claims gated on those data.
+1. Add cross-layer inference diagnostic records and rules with explicit
+   evidence quality, unsupported signals and abstention. Use baseline-relative
+   calibration and independent corroborating sensors rather than fixed
+   workload thresholds.
+2. Implement controlled fault runners with independent subsystem telemetry.
+   Execute them only after the requested bounded pilot is explicitly
+   authorized; retain randomized/balanced baseline, fault and recovery runs.
+3. Separate development and held-out cohorts, then calculate localization
+   metrics against verified injected labels. Compare timing-only and
+   independent-threshold baselines and paired instrumentation overhead.
+4. Add CUDA-event measurements for device execution where available and
+   preserve host submission and synchronization times as separate phases.
+5. Repeat CogVideoX-2B trials and extend lifecycle/session telemetry where the
+   remaining allocation permits. Investigate compile/snapshot only after the
+   core held-out diagnostic evaluation.

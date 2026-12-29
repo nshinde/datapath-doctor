@@ -39,13 +39,27 @@ request latency and FUSE request trace correlation are unsupported here.
 available for task-scoped calibration but is not assumed to represent remote
 host storage fetches on virtiofs.
 
-Prior same-file calibration found ext4 mincore fully resident before and
-after reads. On virtiofs, mincore remained zero before and after a complete
-988 MB read. This is a demonstrated unresponsive signal on that mount. Zero
-residency is not evidence of cold storage. Until the dedicated-file runner
-finds independent, repeatable fetch evidence on virtiofs, attached-storage
-cache labels remain `unknown`, and local/attached timings must be reported
-with their access conditions and this uncertainty.
+An earlier same-file calibration found ext4 mincore fully resident before
+and after reads. On virtiofs, mincore remained zero before and after a
+complete 988 MB read. The dedicated-file run used 256 MiB payloads. On ext4,
+per-file `POSIX_FADV_DONTNEED` was followed by 0/65,536 resident pages; the
+read returned 256 MiB, task `read_bytes` increased by 256 MiB and mincore
+reported 65,536/65,536 pages after the read. A following read had all pages
+resident and zero task `read_bytes`. Both labels were verified for this
+trial. On virtiofs, each read returned 256 MiB (`rchar` increased by that
+amount), while `read_bytes` remained zero, mincore stayed at zero, and block
+counters were unavailable. Its first and primed read times were 2.222 s and
+0.137 s, but both cache labels remain `unknown`. This timing pair is not a
+matched cold/warm or local/attached storage comparison. Zero mincore
+residency is not evidence of cold storage. Attached cache state remains
+unknown; report timings only alongside this uncertainty and the access
+conditions.
+
+Raw evidence and the run manifest are preserved in
+`runs/cache-calibration/f84ef7b53d9a488c806b92ffe44ed99e/` under the
+persistent research root. The payloads are dedicated to this run and can be
+removed by deleting only the matching run-id directories beneath
+`datapath-doctor-cache-calibration/` on each mount.
 
 ## Reproduction
 

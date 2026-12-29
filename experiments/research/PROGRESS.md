@@ -273,3 +273,24 @@ has been performed.
 4. Repeat CogVideoX-2B trials and extend lifecycle/session telemetry where the
    remaining allocation permits. Investigate compile/snapshot only after the
    core held-out diagnostic evaluation.
+
+## Continued bounded fault experiments
+
+- The A100 remains available within the existing allocation; no extension or
+  provisioning was requested. The host was checked read-only before continuing:
+  NVIDIA A100-SXM4-40GB, 0 MiB used, 0% GPU utilization. The prior H2D cohort
+  `73ed0eb1cb7d42b38c8cad0a55b47e37` completed all 20 transfer copies. Its
+  pageable, pinned, host-delay and recovery distributions and limitations are
+  recorded in `H2D_TRANSFER.md`; it does not establish physical PCIe fault
+  localization.
+- The storage-contention runner and experiment plan are staged locally. It
+  uses aligned, paced `O_DIRECT` reads from the dedicated payload, with helper
+  `/proc/PID/io` and `/sys/dev/block/253:1/stat` as independent delivery
+  signals. The runner's three local tests pass. No storage fault has run yet;
+  it is pending the requested specific authorization.
+- Remaining planned cohorts are storage read contention, bounded memory
+  allocation/pressure if independently observable, inference queueing, and
+  combined faults. Each will be retained even if telemetry fails to confirm
+  the intended subsystem. Storage contention has not yet been run: the
+  dedicated 256 MiB local-ext4 payload exists, but use of direct reads and
+  their limits must be reviewed and authorized before execution.

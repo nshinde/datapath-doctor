@@ -29,3 +29,20 @@ python experiments/research/run_h2d_transfer_cohort.py \
 
 Report the two buffer types separately. The delayed pinned condition is a
 host-side injection, not evidence of a slow device transfer.
+
+## First A100 cohort
+
+The completed cohort is
+`73ed0eb1cb7d42b38c8cad0a55b47e37`. All 20 copies passed the endpoint-byte
+check. For pageable buffers, host-submit and CUDA-event interval medians were
+5.238 ms (MAD 0.035 ms, range 5.130–5.284 ms) and 5.225 ms (MAD 0.043 ms,
+5.138–5.280 ms). For pinned buffers they were 0.064 ms (MAD 0.008 ms,
+0.051–0.107 ms) and 2.836 ms (MAD 0.009 ms, 2.758–2.850 ms). The injected
+host-delay condition recorded 25.083 ms realized delay (MAD 0.002 ms,
+25.075–25.097 ms), with a 2.973 ms CUDA-event interval (MAD 0.027 ms,
+2.809–3.000 ms). Recovery pinned interval median was 2.848 ms (MAD 0.016 ms,
+2.764–2.864 ms). Peak allocated GPU memory was 64 MiB in every trial.
+
+The event interval does not measure PCIe bandwidth independently. The
+host-side delay occurred before the event interval and remained separate in
+the record; the data do not show that a real transfer was delayed.

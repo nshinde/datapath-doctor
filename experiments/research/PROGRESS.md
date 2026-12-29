@@ -108,7 +108,31 @@ paper submission has been performed.
   warmup. Extended CogVideoX records with CUDA-event intervals for transfer
   and generation, plus readiness and generation-start timestamps. Host phase
   timing remains separate from event interval and completion wait. Runner
-  software workflow tests pass; no new GPU run has yet measured these fields.
+  software workflow tests pass. One instrumented Qwen2.5-0.5B run succeeded:
+  device event intervals were 0.103727 s (transfer), 0.331458 s (warmup) and
+  0.019829 s (first token); end-to-end first-token wall time was 0.020225 s,
+  readiness elapsed time was 12.351 s, and peak allocated memory was
+  1,006,013,440 B. Raw artifacts are under
+  `runs/qwen-0.5b-instrumented/cffd76b503f14bcaa9aabe21de834963/`.
+- Repeated CogVideoX-2B once with the instrumented runner, matching the prior
+  49-frame/50-step/seed-42 configuration. It completed with CUDA-event
+  transfer interval 7.257 s, generation interval 85.043 s, model-ready elapsed
+  time 23.832 s, and peak allocated memory 19,786,439,680 B. It wrote a
+  419,799-byte, 49-frame MP4. Raw evidence is under
+  `runs/cogvideox-2b-instrumented/968a0c2bac584fc28974f7afd5883214/`.
+  These are single instrumentation observations, not repeated cohorts or
+  diagnostic results; cache state remains unknown.
+- Verified the first related-work set against primary pages and added a
+  LaTeX working manuscript at `paper/datapath-doctor.tex` plus analysis in
+  `paper/OUTLINE.md`. TELLER (ASE 2026, DOI 10.1145/3832783.3837440) is direct,
+  close prior work in cross-layer LLM inference RCA using NVTX/CUPTI traces,
+  service logs and per-request structure. This rules out a broad novelty claim
+  for cross-layer inference diagnosis. The remaining candidate distinction is
+  controlled and independently verified localization of model startup/data
+  movement plus explicit abstention for unsupported infrastructure telemetry;
+  it remains unproven and requires a systematic literature review and held-out
+  intervention data. The local environment has no detected LaTeX compiler, so
+  the manuscript source is not yet PDF-compiled.
 
 - The baseline-only, checksum-validating cohort summary API is committed as
   `8a92533` and pushed to the research branch. Its local regression suite gave

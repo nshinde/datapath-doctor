@@ -1,0 +1,212 @@
+\documentclass[10pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+\title{Datapath Doctor: Evidence-Driven Bottleneck Localization in GPU Inference Infrastructure}
+\author{Nilesh Shinde\\Independent Research}
+\date{Working manuscript --- not for submission}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Inference readiness and request latency depend on movement through storage,
+host memory, CPU processing, accelerator memory, and the serving lifecycle.
+Host timing alone cannot identify which subsystem caused a delay, and
+asynchronous accelerator work complicates attribution. We present the design
+of Datapath Doctor, a cross-layer diagnostic framework that combines lifecycle
+phase measurements with independently sourced subsystem evidence and explicit
+abstention when observability is insufficient. We describe a reproducible
+experiment framework with immutable model revisions, per-run manifests,
+checksummed raw artifacts, and repeated-trial analysis. An initial A100 guest
+calibration verifies dedicated-file cache signals on local ext4 but finds no
+reliable guest-side cache or block-I/O signal for its attached virtiofs mount;
+attached cache state is therefore left unknown. Public Qwen2.5 and CogVideoX
+workloads establish measurement feasibility, not diagnostic accuracy. The
+planned evaluation uses controlled baseline, fault, and recovery trials,
+independent ground truth, held-out conditions, and timing-only and
+threshold-based comparison systems. Diagnostic performance results are
+withheld until these trials are authorized and completed.
+\end{abstract}
+
+\section{Introduction}
+GPU inference latency is a path-level outcome. Weight reads, deserialization,
+host allocation, device transfer, initialization, warmup, request queueing,
+and accelerator execution can overlap or serialize differently across
+runtimes. A slow first token or frame identifies a user-visible symptom but
+does not, by itself, establish a storage, CPU, memory, or GPU cause.
+
+Datapath Doctor studies whether lifecycle measurements become more useful for
+diagnosis when joined with independent subsystem evidence. The diagnostic
+engine is designed to distinguish a root-cause candidate from a contributing
+factor and a downstream symptom, and to abstain when relevant signals are
+missing or unsupported. This paper reports implementation and measurement
+boundaries separately from the planned causal evaluation.
+
+\section{Related Work}
+\subsection{Inference startup and weight movement}
+ServerlessLLM reduces startup latency through multi-tier checkpoint loading,
+live migration, and locality-aware scheduling~\cite{fu2024serverlessllm}.
+NVIDIA Run:ai Model Streamer overlaps storage reads and host-to-device
+movement to accelerate loading~\cite{dayan2025modelstreamer}. NVIDIA Snapshot
+targets startup and recovery by restoring initialized CPU and GPU state
+instead of repeating model load, compilation, and graph capture
+\cite{kahn2026snapshot}. These systems optimize or replace stages on the
+startup path. Datapath Doctor's target is evidence-backed localization of
+slow stages and verified subsystem contributors, including explicit
+insufficient-evidence outcomes. A direct performance comparison is outside the
+current experiment scope.
+
+\subsection{Inference root-cause analysis}
+The closest related work is TELLER, an ASE 2026 system that combines NVTX/CUPTI
+traces and service logs, reconstructs per-request execution structure, and
+uses trace/log representations for cross-layer inference diagnosis
+\cite{xu2026teller}. TELLER establishes that cross-layer LLM inference RCA is
+an active, closely overlapping research area. The proposed Datapath Doctor
+study is narrower in its instrumentation and intended evaluation: model
+startup and data-movement phases, independent guest and subsystem evidence,
+controlled baseline/fault/recovery interventions, and conservative abstention
+when infrastructure signals are unsupported. These distinctions are
+hypotheses for a contribution, not a novelty claim; a systematic related-work
+review and direct comparison of assumptions and evaluation scope remain
+necessary.
+
+\section{System Design}
+\subsection{Lifecycle phase instrumentation}
+The phase profiler records sequential operation start time, host duration,
+optional completion-wait duration, total duration, payload size, and success
+or failure stage. A completion callback is explicit: the profiler does not
+assume that a host call returning means device work has completed. The current
+Qwen startup runner records CUDA stream-event intervals for model transfer,
+warmup, and first-token generation, then synchronizes before reading event
+durations. The CogVideoX runner records event intervals for transfer and video
+generation. Host duration, CUDA-event interval, and completion wait remain
+separate fields. CUDA events measure the recorded stream interval and do not
+measure a physical interconnect independently.
+
+The Qwen runner marks model readiness after synchronized warmup and records
+the request start separately. The CogVideoX runner marks readiness after
+pipeline transfer and runtime setup and records generation start. The current
+runners measure isolated model startup and generation; they do not implement a
+serving scheduler or concurrent-session queue.
+
+\subsection{Evidence and diagnostic rules}
+The inference diagnostic prototype accepts phase durations and named,
+timestamp-aligned signals. Each signal carries a source, unit, and one of
+three states: observed, missing, or unsupported. Healthy development trials
+produce per-metric median and median-absolute-deviation bands; at least five
+finite observations are required. The default robust-score multiplier is a
+shared calibration parameter rather than a model- or scenario-specific
+latency threshold.
+
+Current candidate rules pair an elevated lifecycle phase with an elevated
+corroborating sensor for storage reads, deserialization, host allocation,
+host-to-device transfer, compilation, restore, device execution, or request
+queueing. An elevated phase with observed but non-corroborating signals is a
+contributing factor. An elevated phase with unavailable subsystem signals
+causes abstention. Slow model-load, warmup, first-token, or video-generation
+phases without localization remain lifecycle symptoms. These classifications
+are hypotheses pending intervention-based validation; the prototype is not
+yet connected to aligned live subsystem telemetry.
+
+\subsection{Experiment provenance}
+Each run is written to a unique artifact directory with a JSON manifest and
+raw output. Records include source revision, model identity and immutable
+revision, environment, workload parameters, outcome, resource use, and
+artifact hashes. Validation checks the schema, hashes, path containment, and
+selected semantic invariants. Trial failures and outliers remain in the raw
+record set. The repeated-run analysis reports medians, median absolute
+deviations, and ranges; this descriptive summary is not a causal test.
+
+\section{Measurement Semantics and Observability}
+The A100 system is a virtualized Ubuntu guest with one visible NUMA node. Its
+root filesystem is ext4 and the persistent experiment path is virtiofs. On
+ext4, an isolated 256 MiB file became nonresident after file-scoped
+\texttt{POSIX\_FADV\_DONTNEED}; a subsequent read returned 256 MiB, increased
+task \texttt{read\_bytes} by the same amount, and made all pages visible to
+\texttt{mincore}. A following read had resident pages and no increase in task
+\texttt{read\_bytes}. These independent guest signals verified cold and warm
+guest-cache conditions for that file and trial.
+
+On virtiofs, \texttt{rchar} tracked bytes returned by reads, but
+\texttt{read\_bytes} stayed zero, \texttt{mincore} stayed zero before and
+after full reads, and no guest block-device counters were available. The
+guest's FUSE connection directory was empty and trace-event enumeration was
+unavailable at the checked paths. Thus the two attached-file cache states are
+unknown. Their observed read times are not described as cold or warm and are
+not compared with ext4 as matched cache conditions. PSI is readable but
+system-wide and does not attribute pressure to one process.
+
+\section{Evaluation Methodology}
+\subsection{Workloads and current measurement feasibility}
+Experiments use public, revision-pinned models on an NVIDIA A100-SXM4-40GB.
+Existing feasibility runs include Qwen2.5-0.5B, Qwen2.5-7B, and one
+CogVideoX-2B generation. The startup runner records model loading, transfer,
+warmup, readiness, and first-token measurements. The video runner records
+pipeline loading, transfer, readiness, generation, event intervals, memory
+peak, and encoding. These observations establish that the workloads and
+recording paths execute; they are not a held-out diagnostic cohort.
+
+\subsection{Planned controlled evaluation}
+After authorization for bounded fault injection, each condition will use
+randomized or balanced baseline, fault, and recovery trials. The fault label
+will be confirmed using telemetry independent of the diagnostic input where
+possible. Development trials will calibrate the rules and held-out conditions
+will be used for evaluation. Planned faults include isolated storage read
+contention, application-level remote-read delay, CPU contention during
+deserialization, capped memory pressure, pageable versus pinned host memory,
+host-to-device delay, concurrent inference queueing, and selected combined
+conditions. No such inference fault has been run in the current study.
+
+The comparisons will include phase-timing-only and independent-threshold
+baselines. Planned metrics are precision, recall, F1, false-positive rate,
+top-$k$ localization accuracy, abstention rate, and detection latency.
+Instrumentation overhead will be measured with paired instrumented and
+uninstrumented runs. Distributions and uncertainty intervals will be reported
+alongside all failures and exclusions. No diagnostic accuracy or overhead
+result is available yet.
+
+\section{Limitations}
+The inference rules remain an unevaluated prototype. Current runs do not
+include aligned time-series telemetry for every storage, CPU, memory, CUDA,
+GPU utilization, and lifecycle signal. Guest-side virtiofs observability does
+not reveal host cache state or physical request latency. One guest-visible
+NUMA node limits NUMA-placement claims. Single-run video measurements do not
+establish a distribution. CUDA-event intervals do not establish physical link
+traffic, and no snapshot/restore or compile-cache evaluation is reported.
+
+\section{Reproducibility and Research Status}
+The source branch, runner commands, environment manifest, raw measurements,
+and progress ledger are maintained in the public research repository at
+\url{https://github.com/nshinde/datapath-doctor}. Raw GPU artifacts are held
+on the persistent research filesystem and are not added to Git. The working
+outline records the remaining related-work review and publication gates.
+
+\begin{thebibliography}{9}
+\bibitem{fu2024serverlessllm}
+Y. Fu, L. Xue, Y. Huang, A.-O. Brabete, D. Ustiugov, Y. Patel, and L. Mai,
+``ServerlessLLM: Low-Latency Serverless Inference for Large Language Models,''
+in \emph{18th USENIX Symposium on Operating Systems Design and Implementation},
+2024, pp. 135--153.
+
+\bibitem{dayan2025modelstreamer}
+O. Dayan, N. Neria, and E. Karabulut, ``Reducing Cold Start Latency for LLM
+Inference with NVIDIA Run:ai Model Streamer,'' NVIDIA Technical Blog,
+September 2025.
+
+\bibitem{kahn2026snapshot}
+R. Kahn, D. Feigin, O. Bar-Shalom, E. Karabulut, and S. Saereesitthipitak,
+``Start and Restore GPU Workloads in Seconds with NVIDIA Snapshot,'' NVIDIA
+Technical Blog, November 2026.
+
+\bibitem{xu2026teller}
+R. Xu, J. Li, P. Chen, and Z. Xie, ``TELLER: Non-intrusive Cross-Layer
+Root-Cause Analysis for LLM Inference,'' in \emph{41st IEEE/ACM International
+Conference on Automated Software Engineering (ASE)}, 2026,
+doi: 10.1145/3832783.3837440.
+\end{thebibliography}
+
+\end{document}

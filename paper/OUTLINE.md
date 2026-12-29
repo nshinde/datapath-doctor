@@ -116,15 +116,34 @@ Sources: experiments/results/a100_http_60ms_2026-09-28.json and
 experiments/results/a100_lambda_virtiofs_fio32_2026-09-28.json plus accompanying
 fio log. Do not treat virtiofs as proof of NFS or RDMA.
 
-## Initial related-work reading list (not exhaustive)
+## Related-work check (initial, not exhaustive)
 
+- Xu et al., TELLER: Non-intrusive Cross-Layer Root-Cause Analysis for LLM
+  Inference, ASE 2026, DOI 10.1145/3832783.3837440.
+  https://conf.researchr.org/details/ase-2026/ase-2026-research-track/144/TELLER-Non-intrusive-Cross-Layer-Root-Cause-Analysis-for-LLM-Inference
+  This is direct and close prior work: it correlates NVTX/CUPTI traces and
+  service logs, reconstructs per-request structure, and evaluates cross-layer
+  inference diagnosis on multi-node workloads. Datapath Doctor cannot claim
+  novelty for cross-layer inference RCA in general. A candidate distinction is
+  controlled, independently verified localization of model startup and
+  infrastructure data-movement bottlenecks, including unsupported guest
+  telemetry and abstention. That distinction needs a careful paper-level
+  comparison and held-out intervention results before it can be claimed.
 - Fu et al., ServerlessLLM: Low-Latency Serverless Inference for Large Language
-  Models, OSDI 2024. https://www.usenix.org/conference/osdi24/presentation/fu
-  Compare optimized checkpoint loading, placement and migration with diagnostic
-  evidence rather than claiming a competing serving system.
-- NVIDIA, Start and Restore GPU Workloads in Seconds with NVIDIA Snapshot.
-  https://developer.nvidia.com/blog/?p=124736
-  Consider restore as an alternate loading path, with separate evaluation.
+  Models, OSDI 2024, pp. 135–153.
+  https://www.usenix.org/conference/osdi24/presentation/fu
+  This optimizes tiered loading, migration and model placement. Treat it as an
+  adjacent system objective, not a diagnostic baseline.
+- Dayan, Neria and Karabulut, Reducing Cold Start Latency for LLM Inference
+  with NVIDIA Run:ai Model Streamer, NVIDIA Technical Blog, 2025.
+  https://developer.nvidia.com/blog/reducing-cold-start-latency-for-llm-inference-with-nvidia-runai-model-streamer/
+  This optimizes parallel storage reads and direct weight streaming. Its
+  reported phase and readiness measurements are relevant methodology context.
+- Kahn et al., Start and Restore GPU Workloads in Seconds with NVIDIA Snapshot,
+  NVIDIA Technical Blog, 2026.
+  https://developer.nvidia.com/blog/start-and-restore-gpu-workloads-in-seconds-with-nvidia-snapshot/
+  This checkpoints and restores initialized CPU/GPU state. Snapshot restore is
+  a separate path and should not be folded into ordinary model-load timing.
 - Nilesh Shinde, Verdicts, Not Traces (arXiv:2612.15542).
   https://arxiv.org/abs/2612.15542
   Clearly distinguish the new data-path and readiness contribution from the

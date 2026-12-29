@@ -50,6 +50,13 @@ paper submission has been performed.
 - The first host test invocation failed during third-party pytest plugin
   loading, before tests ran. Plugin autoload was disabled; all 126 tests then
   passed.
+- For a planned ext4-versus-virtiofs comparison, made an identical 0.5B shard
+  copy on guest ext4 and calibrated Linux `mincore`. It reports 100% resident
+  pages for ext4 before and after a full file read, but 0% for the virtiofs
+  path both before and after its full read. This demonstrates that the guest
+  mincore observation does not expose usable page residency for this attached
+  mount. Do not label it cold from that zero or compare the paths as matched
+  cache conditions. No cache eviction or contention was used.
 - An initial isolated-venv install attempted to resolve a new 547 MB PyTorch
   wheel despite the host's working CUDA PyTorch. It was interrupted before the
   wheel installed. The environment was rebuilt with system site packages and
@@ -138,9 +145,9 @@ paper submission has been performed.
 
 ## Next steps
 
-1. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
-   independent guest block-I/O evidence. Label page-cache state only when
-   independently verified.
+1. Identify an independent guest-visible cache or I/O signal for the virtiofs
+   mount before comparing it with the ext4 copy. If no such signal is available,
+   keep the path cohorts separate and report that limitation.
 2. Decide whether the 0.5B and 7B pilot variance warrants additional baseline
    trials before building cross-workload comparisons.
 3. Before any contention or other fault experiment, prepare its scope, target,

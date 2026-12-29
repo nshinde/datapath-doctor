@@ -307,6 +307,31 @@ has been performed.
   at `runs/storage-contention/f9b25f3e164a46819c3f371160acf4b9/`; it is
   excluded from successful pilot statistics. Total direct-read traffic across
   attempts stayed below the approved 2.5 GiB maximum.
+- Final storage audit: 146/146 persistent-run manifests validate against the
+  experiment schema, and all 333 manifest-referenced artifacts match their
+  SHA-256 values. The earlier CPU manifest with an invalid disabled-fault
+  authorization was preserved as `manifest.original-before-metadata-repair.json`;
+  only that metadata field was corrected, with the run status and raw data
+  unchanged. The repair note includes the original manifest digest.
+- Backup check: all three pinned model trees and the inference `.venv` already
+  reside on the attached persistent filesystem. `environment-manifest.json`
+  inventories the 22 Qwen2.5-0.5B files (999,587,001 bytes), 34 Qwen2.5-7B
+  files (15,242,789,214 bytes), 43 CogVideoX-2B files (13,775,529,354 bytes),
+  pinned revisions and 360 installed package versions. The local-ext4
+  contention payload was copied to `repro-inputs/storage-contention/payload.bin`
+  and verified against the source (SHA-256
+  `340ef1801b8b674a4f84f65e5536f02c743894899a9d7a9e5af08ed6c428865d`). The
+  pushed source snapshot is at `source/datapath-doctor-dbcd5b1.tar` (SHA-256
+  `3a359094d3ab4a861b925ae11c796046f68598357497273b5a10a363ce4ea8a8`); three
+  temporary model metadata records were also copied to persistent storage.
+- After backup, the A100 reports 0 MiB used and 0% utilization, and no
+  experiment runner remains active. The latest research commit is `dbcd5b1`,
+  pushed to `research/inference-diagnostics`. Lambda Cloud API termination
+  access is unavailable in this session (no termination tool/client or
+  configured API credential was found), so the instance has not been
+  terminated.
 - The A100 is idle after the storage cohort. Memory pressure, application-level
   inference queueing and combined bottleneck experiments remain outstanding;
-  the storage pilot does not complete the full research evaluation.
+  repeated CogVideoX inference and held-out diagnostic evaluation also remain
+  incomplete. The approved storage pilot does not complete the full research
+  evaluation. Do not report the research GPU plan as complete.

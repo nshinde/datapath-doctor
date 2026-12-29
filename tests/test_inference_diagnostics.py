@@ -74,3 +74,17 @@ def test_lifecycle_slowdown_without_subsystem_evidence_is_symptom():
     symptom = next(item for item in findings if item.category == "lifecycle_latency")
     assert symptom.classification == "symptom"
 
+
+def test_aligned_cpu_pressure_supports_slow_model_load_candidate():
+    trials = [InferenceTrial(
+        {"model_load": value},
+        {"cpu_psi_some_fraction": Signal(psi, "proc_pressure_cpu", "observed", "fraction")},
+    ) for value, psi in ((4.0, 0.0), (4.1, 0.0), (3.9, 0.0), (4.05, 0.0), (3.95, 0.0))]
+    baseline = fit_baseline(trials)
+    findings = diagnose(InferenceTrial(
+        {"model_load": 5.0},
+        {"cpu_psi_some_fraction": Signal(0.2, "proc_pressure_cpu", "observed", "fraction")},
+    ), baseline)
+    candidate = next(item for item in findings if item.category == "cpu_model_load")
+    assert candidate.classification == "root_cause_candidate"
+

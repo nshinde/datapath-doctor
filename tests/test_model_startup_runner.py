@@ -86,6 +86,9 @@ def fake_framework(monkeypatch):
 def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypatch):
     pytest.importorskip("jsonschema")
     fake_framework(monkeypatch)
+    monkeypatch.setattr(runner, "proc_io_snapshot",
+                        lambda: {"rchar": 100, "read_bytes": 0})
+    monkeypatch.setattr(runner, "psi_total_snapshot", lambda: 10)
     model_dir = tmp_path / "model"
     model_dir.mkdir()
     (model_dir / "config.json").write_text('{"model_type":"test"}')
@@ -115,6 +118,10 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
         ]
         assert all(event["device_execution_s"] == 0.00025
                    for event in raw["cuda_event_durations"])
+        assert set(raw["phase_system_signals"]["model_load"]["process_io_delta"]) == {
+            "rchar", "read_bytes",
+        }
+        assert "cpu_psi_some_total_delta_us" in raw["phase_system_signals"]["model_load"]
         assert [sample["phase"] for sample in raw["phases"]] == [
             "tokenizer_load", "model_load", "initialize", "host_to_device",
             "input_prepare", "warmup", "input_prepare", "first_token",
@@ -126,3 +133,13 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
     )
     assert result["sample_count"] == 2
     assert result["phases"]["first_token_latency_end_to_end"]["count"] == 2
+
+
+def test_proc_io_and_cpu_psi_parsers(tmp_path):
+    io_path = tmp_path / "io"
+    io_path.write_text("rchar: 123\nread_bytes: 4096\n")
+    assert runner.proc_io_snapshot(io_path) == {"rchar": 123, "read_bytes": 4096}
+    psi_path = tmp_path / "pressure"
+    psi_path.write_text("some avg10=0.00 avg60=0.00 avg300=0.00 total=789\n"
+                        "full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+    assert runner.psi_total_snapshot(psi_path) == 789

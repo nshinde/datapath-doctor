@@ -46,6 +46,29 @@ def model_inventory(model_dir):
     ]
 
 
+def proc_io_snapshot(path=Path("/proc/self/io")):
+    try:
+        values = {}
+        for line in Path(path).read_text().splitlines():
+            key, value = line.split(":", 1)
+            values[key.strip()] = int(value.strip())
+        return values
+    except OSError:
+        return None
+
+
+def psi_total_snapshot(path=Path("/proc/pressure/cpu")):
+    try:
+        for line in Path(path).read_text().splitlines():
+            fields = line.split()
+            if fields and fields[0] == "some":
+                return int(next(value.split("=", 1)[1] for value in fields[1:]
+                                if value.startswith("total=")))
+    except (OSError, StopIteration, ValueError):
+        return None
+    return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, required=True)
@@ -120,6 +143,7 @@ def main(argv=None):
            "input_tokens": None, "output_tokens": None,
            "first_token_latency_s": None, "gpu_allocated_peak_bytes": None,
            "cuda_event_durations": [],
+           "phase_system_signals": {},
            "lifecycle": {"model_ready_elapsed_s": None,
                          "request_start_elapsed_s": None}}
     exit_code = 0
@@ -146,6 +170,8 @@ def main(argv=None):
             "tokenizer_load",
             lambda: AutoTokenizer.from_pretrained(model_dir, local_files_only=True),
         )
+        io_before = proc_io_snapshot()
+        cpu_psi_before = psi_total_snapshot()
         model = profiler.measure(
             "model_load",
             lambda: AutoModelForCausalLM.from_pretrained(
@@ -153,6 +179,20 @@ def main(argv=None):
                 trust_remote_code=False,
             ),
         )
+        io_after = proc_io_snapshot()
+        cpu_psi_after = psi_total_snapshot()
+        if io_before is not None and io_after is not None:
+            psi_delta = (cpu_psi_after - cpu_psi_before
+                         if cpu_psi_before is not None and cpu_psi_after is not None else None)
+            phase_duration = profiler.samples[-1].total_duration_s
+            raw["phase_system_signals"]["model_load"] = {
+                "process_io_delta": {key: io_after.get(key, 0) - io_before.get(key, 0)
+                                     for key in ("rchar", "read_bytes")},
+                "cpu_psi_some_total_delta_us": psi_delta,
+                "cpu_psi_some_fraction": (psi_delta / (phase_duration * 1e6)
+                                           if psi_delta is not None and phase_duration > 0 else None),
+                "cpu_psi_scope": "system-wide cumulative PSI some time over model_load phase",
+            }
         model.eval()
         profiler.measure("initialize", torch.cuda.init)
         props = torch.cuda.get_device_properties(0)

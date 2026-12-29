@@ -7,6 +7,7 @@ import argparse
 from pathlib import Path
 
 from datapath_doctor.experiment_evidence import validate_record
+from datapath_doctor.inference_diagnostics import InferenceTrial, Signal, diagnose, fit_baseline
 
 
 def _distribution(values):
@@ -25,6 +26,7 @@ def analyze_cohort(cohort_dir: str | Path, schema: dict) -> dict:
     results = summary["results"]
     by_block: dict[int, dict[str, dict]] = {}
     helper_fractions = []
+    inference_trials = []
     for result in results:
         run_dir = Path(result["run_dir"]).resolve()
         if run_dir.parent != cohort_dir:
@@ -41,6 +43,7 @@ def analyze_cohort(cohort_dir: str | Path, schema: dict) -> dict:
             raise ValueError("child manifest escaped its supervisor directory")
         child = json.loads(child_path.read_text(encoding="utf-8"))
         validate_record(child, schema, child_path.parent)
+        child_raw = json.loads((child_path.parent / "raw.json").read_text(encoding="utf-8"))
         if child["status"] != "completed" or manifest["status"] != "completed":
             raise ValueError(f"incomplete trial {result['run_id']}")
         condition = result["condition"]
@@ -51,6 +54,22 @@ def analyze_cohort(cohort_dir: str | Path, schema: dict) -> dict:
             if not telemetry["verified_active_helper"] or telemetry["helper_cpu_time_s"] <= 0:
                 raise ValueError(f"fault ground truth absent in {result['run_id']}")
             helper_fractions.append(telemetry["helper_cpu_fraction_of_one_core"])
+        model_load = next((phase["total_duration_s"] for phase in child_raw["phases"]
+                           if phase["phase"] == "model_load" and phase["success"]), None)
+        signals = {}
+        system = child_raw.get("phase_system_signals", {}).get("model_load")
+        if system and system.get("cpu_psi_some_fraction") is not None:
+            signals["cpu_psi_some_fraction"] = Signal(
+                float(system["cpu_psi_some_fraction"]), "proc_pressure_cpu", "observed", "fraction",
+            )
+        else:
+            signals["cpu_psi_some_fraction"] = Signal(
+                None, "proc_pressure_cpu", "unsupported", "fraction",
+            )
+        inference_trials.append((condition, InferenceTrial(
+            phase_s={"model_load": float(model_load)} if model_load is not None else {},
+            signals=signals, trial_id=result["run_id"],
+        )))
 
     expected_conditions = {"baseline", "fault", "recovery"}
     if any(set(block) != expected_conditions for block in by_block.values()):
@@ -73,6 +92,18 @@ def analyze_cohort(cohort_dir: str | Path, schema: dict) -> dict:
                                  if row["condition"] == condition)
         for condition in ("baseline", "fault", "recovery")
     }
+    healthy_trials = [trial for condition, trial in inference_trials if condition == "baseline"]
+    baseline_bands = fit_baseline(healthy_trials)
+    candidate_summary = {}
+    for condition, trial in inference_trials:
+        findings = diagnose(trial, baseline_bands)
+        candidate_summary.setdefault(condition, []).append({
+            "trial_id": trial.trial_id,
+            "findings": [{"category": finding.category,
+                          "classification": finding.classification,
+                          "confidence": finding.confidence}
+                         for finding in findings],
+        })
     return {
         "cohort_id": summary["cohort_id"], "sample_count_per_condition": 5,
         "complete": bool(summary["complete"]),
@@ -83,6 +114,7 @@ def analyze_cohort(cohort_dir: str | Path, schema: dict) -> dict:
         "paired_recovery_minus_baseline_s": _distribution(
             row["recovery_minus_baseline_s"] for row in paired),
         "verified_helper_cpu_fraction_of_one_core": _distribution(helper_fractions),
+        "prototype_candidate_outputs": candidate_summary,
         "interpretation_limit": (
             "This pilot verifies an active CPU contender and a model-load timing change. "
             "It does not isolate deserialization from file-read work, establish a universal "

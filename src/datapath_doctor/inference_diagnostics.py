@@ -122,6 +122,8 @@ def diagnose(trial: InferenceTrial, baseline: Mapping[str, RobustBand]) -> list[
          "Storage read phase is elevated with independent I/O evidence."),
         ("cpu_deserialization", "deserialize", ("process_cpu_fraction", "cpu_psi_some"),
          "Deserialization phase is elevated with independent CPU pressure evidence."),
+        ("cpu_model_load", "model_load", ("cpu_psi_some_fraction",),
+         "Model-load phase is elevated with aligned system CPU pressure evidence."),
         ("memory", "host_allocate", ("memory_psi_some", "allocation_stall_s"),
          "Host allocation phase is elevated with independent memory pressure evidence."),
         ("host_to_device", "host_to_device", ("cuda_event_transfer_s", "gpu_copy_util_fraction"),

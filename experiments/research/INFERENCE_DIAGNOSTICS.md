@@ -44,7 +44,10 @@ the existing training diagnosis interface.
 This is a software design and unit-tested implementation. It has not yet been
 connected to live aligned A100 telemetry, evaluated against fault labels, or
 tested on a held-out set. Current startup baselines provide repeated phase
-timing but not time-aligned CPU/memory/GPU/system telemetry. Do not report
+timing; the Qwen startup runner now also records task `/proc/self/io` deltas
+and system-wide CPU PSI deltas over model load where those interfaces are
+available. Memory pressure, GPU utilization, request queue and continuous
+per-phase telemetry are not yet wired into the runner. Do not report
 precision, recall, F1, false-positive rate, top-k accuracy, detection latency,
 abstention performance, or overhead until approved intervention/recovery
 trials and independent subsystem measurements exist. Do not tune the rule set
@@ -57,4 +60,5 @@ model transfer and generation. Both capture a model-ready timestamp; Qwen
 readiness follows one synchronized warmup, while video readiness follows
 pipeline transfer and runtime setup. CUDA events measure the recorded stream
 interval; they do not independently prove physical link traffic or explain a
-slow transfer.
+slow transfer. CPU PSI is system-wide and is only an aligned corroborating
+signal; it does not attribute pressure to the model process.

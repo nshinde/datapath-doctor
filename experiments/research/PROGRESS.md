@@ -92,23 +92,23 @@ paper submission has been performed.
   ranges; no cache-state cause is inferred.
 - Raw startup records are in
   `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/qwen-0.5b-startup/`.
+  The validated five-run summary is `startup-summary.json` in that directory.
   The per-run inventory hash for `model.safetensors` matches the previously
   recorded checkpoint digest.
-- Added `model_startup_analysis.py` locally to validate repeated startup
-  manifests and calculate robust descriptive statistics. Its software tests
-  pass; commit and GPU-host CLI validation are pending.
+- Added and committed `model_startup_analysis.py`. The GPU-host regression
+  suite passed 133 tests, and the committed CLI validated all five startup
+  manifests, raw checksums, phase sequences, model file hashes and matching
+  configuration before reproducing the recorded medians, MADs and ranges.
 
 ## Next steps
 
-1. Commit and validate the startup cohort analyzer, then regenerate the
-   persistent five-run summary from manifest and raw checksums.
-2. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
+1. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
    independent guest block-I/O evidence. Label page-cache state only when
    independently verified.
-3. Decide whether the pilot variance warrants more baseline trials; then
+2. Decide whether the pilot variance warrants more baseline trials; then
    progress to a public 7B workload if it fits the current allocation.
-4. Before any contention or other fault experiment, prepare its scope, target,
+3. Before any contention or other fault experiment, prepare its scope, target,
    duration, resource ceiling and rollback, then obtain explicit approval.
-5. Add independent measurement and fault labels before reporting causal
+4. Add independent measurement and fault labels before reporting causal
    diagnostic accuracy, false positives, detection latency or instrumentation
    overhead. Keep paper claims gated on those data.

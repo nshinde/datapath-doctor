@@ -654,6 +654,8 @@ The pageable/pinned H2D pilot and its host-delay control are described in
 The independently verified local-ext4 direct-read storage-contention pilot,
 including its two-block limits and unsuccessful helper attempt, is documented
 in `experiments/research/STORAGE_CONTENTION.md`.
+The process-bounded memory-allocation cohort and separate PSI/cgroup pressure
+criteria are documented in `experiments/research/MEMORY_ALLOCATION.md`.
 
 ## Development
 

@@ -94,6 +94,13 @@ has been performed.
   recovery manifest failed semantic validation due an incorrect authorization
   value for disabled fault metadata. It stopped before further trials and is
   excluded from the completed cohort. The schema fix has a regression test.
+- Prepared the next bounded perturbation: 25 ms application sleep before each
+  8 MiB chunk read of the pinned Qwen2.5-0.5B weight file, with identical
+  chunking in randomized baseline/fault/recovery conditions. The requested
+  cumulative sleep for this 988 MB file is about 2.95 s per fault trial, with
+  a 25 s absolute delay bound and 30 s process timeout. Its records explicitly
+  identify the perturbation as software-injected, not network storage.
+  Documentation and tests are committed; the cohort has not yet started.
 
 - Storage observability calibration is implemented by
   `experiments/research/cache_calibration.py` and documented in

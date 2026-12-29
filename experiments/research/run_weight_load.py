@@ -39,13 +39,36 @@ def write_json(path, value):
     temp.replace(path)
 
 
-def read_weights(path, limit):
+def read_weights(path, limit, *, chunk_bytes=None, delay_ms=0, telemetry=None):
     # A file growing after the initial stat must not bypass the size ceiling.
+    telemetry = telemetry if telemetry is not None else {}
+    telemetry.update(read_chunks=0, requested_delay_s=0.0, realized_delay_s=0.0)
     with path.open("rb") as stream:
-        data = stream.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError("checkpoint exceeds authorized byte limit")
-    return data
+        if chunk_bytes is None:
+            data = stream.read(limit + 1)
+            telemetry["read_chunks"] = 1
+            if len(data) > limit:
+                raise ValueError("checkpoint exceeds authorized byte limit")
+            return data
+        expected_size = path.stat().st_size
+        contents = bytearray()
+        while len(contents) < expected_size:
+            requested = min(chunk_bytes, expected_size - len(contents))
+            if delay_ms:
+                sleep_start = time.perf_counter()
+                time.sleep(delay_ms / 1000.0)
+                telemetry["realized_delay_s"] += time.perf_counter() - sleep_start
+                telemetry["requested_delay_s"] += delay_ms / 1000.0
+            chunk = stream.read(requested)
+            if not chunk:
+                break
+            contents.extend(chunk)
+            telemetry["read_chunks"] += 1
+        if stream.read(1):
+            raise ValueError("checkpoint exceeds authorized byte limit")
+        if len(contents) > limit:
+            raise ValueError("checkpoint exceeds authorized byte limit")
+        return bytes(contents)
 
 
 def main(argv=None):
@@ -59,6 +82,10 @@ def main(argv=None):
     parser.add_argument("--cache-condition", choices=["unknown", "warm_intended", "cold_intended"],
                         default="unknown")
     parser.add_argument("--max-bytes", type=int, default=1024**3)
+    parser.add_argument("--read-chunk-bytes", type=int, default=None,
+                        help="Optional bounded chunking for application-level delay experiments")
+    parser.add_argument("--application-read-delay-ms", type=float, default=0.0,
+                        help="Sleep before each chunk read; software injection only, at most 25 ms")
     parser.add_argument("--budget-authorization", required=True,
                         help="Non-sensitive reference to explicit approved resource scope")
     parser.add_argument("--output-root", type=Path, required=True,
@@ -71,6 +98,17 @@ def main(argv=None):
         parser.error("model, revision and budget authorization must be nonempty")
     if args.max_bytes < 1 or not args.weights.is_file() or args.weights.stat().st_size > args.max_bytes:
         parser.error("local regular checkpoint required within max-bytes")
+    if args.read_chunk_bytes is not None and not 4096 <= args.read_chunk_bytes <= 64 * 1024**2:
+        parser.error("read-chunk-bytes must be between 4096 bytes and 64 MiB")
+    if not 0 <= args.application_read_delay_ms <= 25:
+        parser.error("application-read-delay-ms must be between 0 and 25 ms")
+    if args.application_read_delay_ms and args.read_chunk_bytes is None:
+        parser.error("a nonzero application read delay requires chunked reads")
+    requested_total_delay = ((args.weights.stat().st_size + args.read_chunk_bytes - 1)
+                             // args.read_chunk_bytes * args.application_read_delay_ms / 1000.0
+                             if args.application_read_delay_ms and args.read_chunk_bytes else 0.0)
+    if requested_total_delay > 25.0:
+        parser.error("total requested application read delay must not exceed 25 seconds")
     output_root = args.output_root.resolve()
     if output_root == ROOT or ROOT in output_root.parents:
         parser.error("output-root must be outside the source checkout")
@@ -86,28 +124,42 @@ def main(argv=None):
     profiler = ModelLoadPhaseProfiler()
     hardware = {}
     software = {"python": platform.python_version(), "kernel": platform.release()}
+    recorded_command = ["python", "experiments/research/run_weight_load.py",
+                        "--weights", "<local-checkpoint>", "--model", args.model,
+                        "--model-revision", args.model_revision, "--expected-sha256", expected,
+                        "--device", args.device, "--cache-condition", args.cache_condition,
+                        "--max-bytes", str(args.max_bytes), "--budget-authorization",
+                        args.budget_authorization, "--output-root", "<artifact-directory>"]
+    if args.read_chunk_bytes is not None:
+        recorded_command.extend(["--read-chunk-bytes", str(args.read_chunk_bytes)])
+    if args.application_read_delay_ms:
+        recorded_command.extend(["--application-read-delay-ms", str(args.application_read_delay_ms)])
     record = {
         "schema_version": "1.0", "run_id": run_id,
-        "status": "running", "experiment_type": "baseline",
+        "status": "running",
+        "experiment_type": "fault_injection" if args.application_read_delay_ms else "performance",
         "started_at_utc": started,
         "source": {"repository": "nshinde/datapath-doctor", "commit": commit, "dirty": False},
         "environment": {"os": platform.system(), "architecture": platform.machine(),
                         "hardware": hardware, "software": software},
         "workload": {
             "name": "explicit_read_safetensors_checkpoint",
-            "command": ["python", "experiments/research/run_weight_load.py",
-                        "--weights", "<local-checkpoint>", "--model", args.model,
-                        "--model-revision", args.model_revision, "--expected-sha256", expected,
-                        "--device", args.device, "--cache-condition", args.cache_condition,
-                        "--max-bytes", str(args.max_bytes), "--budget-authorization",
-                        args.budget_authorization, "--output-root", "<artifact-directory>"],
+            "command": recorded_command,
             "model": args.model, "model_provenance": args.model_revision,
             "parameters": {"device": args.device, "cache_condition": args.cache_condition,
-                           "expected_sha256": expected, "max_bytes": args.max_bytes},
+                           "expected_sha256": expected, "max_bytes": args.max_bytes,
+                           "read_chunk_bytes": args.read_chunk_bytes,
+                           "application_read_delay_ms": args.application_read_delay_ms},
         },
-        "fault_injection": {"enabled": False, "kind": None, "parameters": {},
-                            "authorization": "not_applicable", "isolation": "caller_authorized",
-                            "rollback": "not_applicable"},
+        "fault_injection": {
+            "enabled": bool(args.application_read_delay_ms),
+            "kind": "application_level_read_delay" if args.application_read_delay_ms else None,
+            "parameters": {"delay_ms_per_chunk": args.application_read_delay_ms,
+                           "chunk_bytes": args.read_chunk_bytes,
+                           "maximum_requested_delay_s": 25.0} if args.application_read_delay_ms else {},
+            "authorization": "user explicitly authorized bounded fault experiments" if args.application_read_delay_ms else "not_applicable",
+            "isolation": "sleep injection is confined to the benchmark process" if args.application_read_delay_ms else "caller_authorized",
+            "rollback": "process exits; no system settings changed" if args.application_read_delay_ms else "not_applicable"},
         "artifacts": [],
         "resource_use": {"budget_authorization": args.budget_authorization,
                          "duration_seconds": None, "cpu_hours": None,
@@ -120,11 +172,13 @@ def main(argv=None):
             "Checkpoint and output paths redacted from command; content hash identifies input.",
             "No paid-resource usage or energy metering; resource ceiling is input bytes only.",
             "Checkpoint digest checked before deserialization; hashing excluded from phase timings.",
+            "Application-level delay is synthetic software sleep before chunk reads, not a network or remote-storage measurement.",
         ],
     }
     write_json(run / "manifest.json", record)
     raw = {"checkpoint_sha256": None, "checkpoint_bytes": None, "tensor_count": None,
-           "tensor_bytes": None, "gpu_allocated_peak_bytes": None, "error_type": None}
+           "tensor_bytes": None, "gpu_allocated_peak_bytes": None, "error_type": None,
+           "application_read_delay": None}
     exit_code = 0
     try:
         import os
@@ -140,7 +194,15 @@ def main(argv=None):
             if not torch.cuda.is_available():
                 raise RuntimeError("CUDA unavailable")
 
-        data = profiler.measure("storage_read", lambda: read_weights(args.weights, args.max_bytes))
+        read_telemetry = {}
+        data = profiler.measure(
+            "storage_read",
+            lambda: read_weights(args.weights, args.max_bytes,
+                                 chunk_bytes=args.read_chunk_bytes,
+                                 delay_ms=args.application_read_delay_ms,
+                                 telemetry=read_telemetry),
+        )
+        raw["application_read_delay"] = read_telemetry
         raw["checkpoint_bytes"] = len(data)
         raw["checkpoint_sha256"] = hashlib.sha256(data).hexdigest()
         if raw["checkpoint_sha256"] != expected:

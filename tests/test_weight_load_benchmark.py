@@ -22,6 +22,20 @@ def test_read_size_cap(tmp_path):
         runner.read_weights(checkpoint, 3)
 
 
+def test_chunked_application_delay_is_bounded_and_measured(tmp_path, monkeypatch):
+    checkpoint = tmp_path / "payload.bin"
+    checkpoint.write_bytes(b"abcdefghij")
+    calls = []
+    monkeypatch.setattr(runner.time, "sleep", lambda seconds: calls.append(seconds))
+    telemetry = {}
+    assert runner.read_weights(checkpoint, 10, chunk_bytes=4, delay_ms=25,
+                               telemetry=telemetry) == b"abcdefghij"
+    assert len(calls) == 3
+    assert telemetry["read_chunks"] == 3
+    assert telemetry["requested_delay_s"] == pytest.approx(0.075)
+    assert telemetry["realized_delay_s"] >= 0
+
+
 @pytest.mark.parametrize("valid_digest", [True, False])
 def test_cpu_runner_writes_verifiable_evidence(tmp_path, monkeypatch, valid_digest):
     pytest.importorskip("jsonschema")

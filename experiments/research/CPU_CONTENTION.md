@@ -38,6 +38,30 @@ nor assumed, so cache condition is recorded as unknown. Balanced order limits
 simple time-order bias; the five-trial cohort remains a pilot, not a final
 held-out diagnostic evaluation.
 
+## Phase-aligned telemetry rerun
+
+A second balanced cohort,
+`a31d476e07c24527b17fff97510bd533`, was run after adding task `/proc/self/io`
+and system CPU PSI snapshots around model load. It completed five trials per
+condition. Model-load median / MAD / range was 4.1026 / 0.0042 /
+4.0614–4.1173 s baseline, 4.4467 / 0.0843 / 4.1681–4.5311 s fault, and
+4.1211 / 0.0184 / 4.0770–4.1395 s recovery. Paired fault-minus-baseline
+median was 0.3486 s (MAD 0.0757 s, range 0.0515–0.4243 s). Fault helpers
+again consumed about 0.983 of one CPU at the median.
+
+System CPU PSI `some` fraction over the model-load phase had median 0.1267
+(MAD 0.0026, range 0.1241–0.1333) at baseline, 0.1188 (MAD 0.0047,
+0.1141–0.1319) under fault, and 0.1286 (MAD 0.0027, 0.1225–0.1317) in
+recovery. It did not rise during fault trials. Process `read_bytes` was zero
+for these ext4 model-load phases. The baseline-calibrated prototype returned
+`symptom / insufficient` on all five fault runs because the aligned CPU PSI
+did not corroborate the slow phase; it did not name a CPU root-cause
+candidate. This is an observed localization miss for a CPU-local fault under
+system-wide PSI on a 30-vCPU guest, not a validated false-negative rate. The
+result supports collecting narrower per-cgroup or per-CPU run-queue telemetry
+before making CPU-cause claims. Full validated analysis is in the cohort's
+`validated-analysis.json`.
+
 ## First pilot result
 
 The first attempt is preserved separately at cohort

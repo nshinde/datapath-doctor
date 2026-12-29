@@ -63,3 +63,11 @@ pipeline transfer and runtime setup. CUDA events measure the recorded stream
 interval; they do not independently prove physical link traffic or explain a
 slow transfer. CPU PSI is system-wide and is only an aligned corroborating
 signal; it does not attribute pressure to the model process.
+
+In the first phase-aligned CPU pilot, an independent helper used about 0.983
+of one CPU while all five fault model-load phases increased relative to their
+paired baselines. System-wide CPU PSI did not increase, and the prototype
+returned symptom/insufficient evidence for each fault. This records a
+localization miss under the available sensor. It is not a held-out metric or
+an estimate of false-negative rate; per-cgroup or per-CPU run-queue evidence
+is a candidate for the next calibration.

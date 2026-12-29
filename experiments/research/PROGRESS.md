@@ -94,6 +94,19 @@ has been performed.
   recovery manifest failed semantic validation due an incorrect authorization
   value for disabled fault metadata. It stopped before further trials and is
   excluded from the completed cohort. The schema fix has a regression test.
+- Repeated the CPU cohort after adding model-load-aligned task I/O and system
+  CPU PSI snapshots. All 15 runs completed. Paired fault-minus-baseline
+  model-load difference median was 0.3486 s (MAD 0.0757, range 0.0515–0.4243
+  s); helper use again verified about 0.983 of one CPU. CPU PSI fractions
+  overlapped and did not increase under fault (baseline median 0.1267, fault
+  0.1188, recovery 0.1286). The inference prototype labeled all five injected
+  faults `symptom / insufficient` and emitted no CPU root-cause candidate.
+  This is an observed localization miss for system-wide PSI on a 30-vCPU
+  guest, not a false-negative rate. Process `read_bytes` was zero over these
+  model-load phases. The result motivates narrower per-cgroup or per-CPU
+  run-queue telemetry before any CPU-cause claim. Full artifacts and analysis
+  are under
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/cpu-contention-aligned/a31d476e07c24527b17fff97510bd533/`.
 - Completed five balanced baseline/fault/recovery blocks for a 25 ms
   application sleep before each 8 MiB chunk read of the pinned 988,097,824 B
   Qwen2.5-0.5B file on guest ext4. All 15 runs completed with identical

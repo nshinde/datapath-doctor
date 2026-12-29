@@ -644,6 +644,9 @@ inference candidate engine is described in `INFERENCE_DIAGNOSTICS.md`. It is
 not yet evaluated for diagnostic accuracy; fault-injection runs require
 explicit authorization and independent subsystem telemetry.
 
+The bounded, process-isolated CPU contention pilot is specified in
+`experiments/research/CPU_CONTENTION.md`.
+
 ## Development
 
 ```bash

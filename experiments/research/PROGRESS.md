@@ -71,6 +71,16 @@ paper submission has been performed.
 
 ## In progress
 
+- The user explicitly authorized starting fault experiments. The first pilot
+  is a balanced CPU-contention cohort: five baseline/fault/recovery blocks
+  during Qwen2.5-0.5B model startup, same process-local two-CPU affinity in
+  every condition, with one nice-10 helper pinned to one target CPU only in
+  fault trials. Each target process has a 30-second hard cap and each helper
+  is stopped immediately after the trial. See `CPU_CONTENTION.md`. The runner
+  captures helper PID, affinity, task CPU-time delta, CPU fraction, target
+  model-load phase, raw child manifest, logs, and checksums. It is committed
+  and locally tested; the remote cohort has not yet started.
+
 - Storage observability calibration is implemented by
   `experiments/research/cache_calibration.py` and documented in
   `STORAGE_OBSERVABILITY.md`. The A100 guest exposes the persistent path as

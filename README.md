@@ -329,6 +329,23 @@ single short prompt, not fleet or serving performance estimates. Raw data and
 the verified cohort summary are on persistent storage under
 `runs/qwen-7b-startup/` in the instance research directory.
 
+### Video-generation feasibility
+
+One public CogVideoX-2B text-to-video run used the pinned Apache-2.0 revision
+`1137dacfc2c9c012bed6a0793f4ecf2ca8e7ba01`, FP16, 49 frames and 50 diffusion
+steps. The A100 completed generation in 85.23 s after 67.82 s in the
+`pipe.to(cuda)` call plus its explicit completion wait; MP4 encoding took
+1.26 s. Peak allocated GPU memory was 19,784,375,808 bytes, and the verified
+MP4 artifact is 419,799 bytes. The exact model inventory, video checksum and
+phase data are under `runs/cogvideox-2b/` on persistent storage.
+
+This is one feasibility run, not a repeated cohort or latency claim. The
+pipeline load interval was 2.07 s after a separate CPU load check had read the
+same checkpoint, so cache state is unknown. The first launch, before
+SentencePiece was installed, failed in the T5 tokenizer setup and is preserved
+separately. The successful run establishes that this configuration fit on the
+A100; it does not identify why model transfer took the observed time.
+
 ## Wiring it into a training job
 
 `DataLoaderProfiler` wraps any DataLoader-like iterable and records how long

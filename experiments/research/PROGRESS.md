@@ -118,21 +118,33 @@ paper submission has been performed.
   Apache-2.0 CogVideoX-2B, revision
   `1137dacfc2c9c012bed6a0793f4ecf2ca8e7ba01`. Pinned model components are on
   the persistent filesystem. The isolated environment uses Diffusers 0.37.1,
-  Accelerate 1.16.0 and imageio-ffmpeg, with the existing host PyTorch. The
-  `run_video_generation.py` runner and software tests are added locally; a GPU
-  generation has not yet been run.
+  Accelerate 1.16.0, SentencePiece 0.2.3 and imageio-ffmpeg, with the existing
+  host PyTorch. The committed `run_video_generation.py` runner passed the host
+  suite (139 passed). Its first GPU attempt failed during pipeline load because
+  SentencePiece was missing. That failed run is preserved at
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/cogvideox-2b/b77802a9ad34407a9e59122effd5fe60/`.
+  Installing SentencePiece resolved the tokenizer placeholder; a separate
+  CPU-only pipeline-load check then loaded all components. One successful full
+  GPU generation completed 49 frames in 50 steps. Measured pipeline load was
+  2.072 s, transfer plus completion wait 67.824 s, generation plus completion
+  wait 85.227 s, and MP4 encoding 1.261 s. Peak allocated GPU memory was
+  19,784,375,808 bytes. The MP4 is 419,799 bytes with SHA-256
+  `5193ec2d0012a0aa979f54d6433d829538688ac7d34e3b3892141a0645d61d80`.
+  Its raw record and generated video are in
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/cogvideox-2b/826923b4ce6b4cd780ee42e6853549e5/`.
+  This is one feasibility observation. Model loading followed a separate CPU
+  load check, so cache residency is unknown; no cause is assigned to the long
+  transfer interval.
 
 ## Next steps
 
-1. Validate and commit the CogVideoX runner, then perform one bounded
-   text-to-video feasibility generation and record its full output artifact.
-2. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
+1. Add matched local-ext4 versus persistent-virtiofs loading runs and collect
    independent guest block-I/O evidence. Label page-cache state only when
    independently verified.
-3. Decide whether the 0.5B and 7B pilot variance warrants additional baseline
+2. Decide whether the 0.5B and 7B pilot variance warrants additional baseline
    trials before building cross-workload comparisons.
-4. Before any contention or other fault experiment, prepare its scope, target,
+3. Before any contention or other fault experiment, prepare its scope, target,
    duration, resource ceiling and rollback, then obtain explicit approval.
-5. Add independent measurement and fault labels before reporting causal
+4. Add independent measurement and fault labels before reporting causal
    diagnostic accuracy, false positives, detection latency or instrumentation
    overhead. Keep paper claims gated on those data.

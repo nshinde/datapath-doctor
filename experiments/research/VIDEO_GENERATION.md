@@ -9,8 +9,9 @@ references, not measurements from this project: [CogVideoX-2B model card](https:
 
 The experiment runner requires a local pinned model directory. The tested
 research environment used Diffusers 0.37.1, Accelerate 1.16.0, Transformers
-4.57.6, Hugging Face Hub 0.36.2 and imageio-ffmpeg alongside the host's
-PyTorch 2.7.0/CUDA 12.8. Reuse a compatible system CUDA PyTorch when present;
+4.57.6, Hugging Face Hub 0.36.2, SentencePiece 0.2.3 and imageio-ffmpeg
+alongside the host's PyTorch 2.7.0/CUDA 12.8. SentencePiece is required by the
+model's T5 tokenizer. Reuse a compatible system CUDA PyTorch when present;
 avoid resolving a second CUDA stack just to install the Python pipeline.
 
 ```bash

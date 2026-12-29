@@ -278,7 +278,7 @@ def main(argv=None):
     for block, condition in order:
         result = run_trial(condition, block, model_args, cohort, target_cpus,
                            helpers[0], args.payload.resolve(), dev,
-                           args.budget_authorization, args.model_python.resolve())
+                           args.budget_authorization, args.model_python.absolute())
         results.append(result)
         write_json(cohort / "cohort-progress.json", {"cohort_id": cohort_id, "seed": args.seed,
                     "order": order, "results": results, "payload_bytes_cap_per_fault": MAX_FAULT_BYTES})

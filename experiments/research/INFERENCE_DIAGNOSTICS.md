@@ -31,11 +31,12 @@ development baseline and multiplier before held-out evaluation.
 | device execution | CUDA event interval or GPU utilization | device-execution candidate |
 | request queue wait | active requests or queue depth | queueing candidate |
 
-With an elevated phase and observed but non-corroborating subsystem signals,
-the engine reports a contributing factor. With unavailable corroborating
-signals it abstains as unsupported. Elevated model load, warmup, first-token,
-or video-generation latency without a localized subsystem finding is reported
-as a lifecycle symptom. The current API does not infer causal edges between
+With an elevated phase and observed subsystem signals that remain normal, the
+engine reports a symptom with insufficient evidence; missing or unsupported
+subsystem signals cause abstention. An elevated subsystem signal without a
+matching phase outlier is a contributing factor. Elevated model load, warmup,
+first-token, or video-generation latency without localization is reported as a
+lifecycle symptom. The current API does not infer causal edges between
 multiple simultaneous candidates, expose calibrated probabilities, or replace
 the existing training diagnosis interface.
 

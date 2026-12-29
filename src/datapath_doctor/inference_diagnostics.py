@@ -138,21 +138,27 @@ def diagnose(trial: InferenceTrial, baseline: Mapping[str, RobustBand]) -> list[
          "Request queue wait is elevated with independent queue occupancy evidence."),
     )
     for category, phase, corroborators, summary in rules:
-        if not phase_outlier(phase):
-            continue
+        elevated_phase = phase_outlier(phase)
         observed = [name for name in corroborators if signal_outlier(name)]
         missing = unavailable(*corroborators)
         if len(observed) >= 1:
-            findings.append(Finding(category, "root_cause_candidate", "corroborated", summary,
-                                    {"phase": phase, "corroborating_signals": observed,
-                                     "missing_signals": missing,
-                                     "warning": "candidate requires intervention-based causal validation"}))
-        elif any(name in trial.signals and trial.signals[name].status == "observed"
-                 for name in corroborators):
-            findings.append(Finding(category, "contributing_factor", "partial",
-                                    f"{phase} is elevated, but corroborating subsystem evidence is incomplete.",
-                                    {"phase": phase, "missing_or_normal_signals": missing or list(corroborators)}))
-        else:
+            if elevated_phase:
+                findings.append(Finding(category, "root_cause_candidate", "corroborated", summary,
+                                        {"phase": phase, "corroborating_signals": observed,
+                                         "missing_signals": missing,
+                                         "warning": "candidate requires intervention-based causal validation"}))
+            else:
+                findings.append(Finding(category, "contributing_factor", "partial",
+                                        f"Subsystem evidence is elevated without an elevated {phase} phase.",
+                                        {"phase": phase, "corroborating_signals": observed,
+                                         "missing_signals": missing}))
+        elif elevated_phase and any(name in trial.signals and
+                                    trial.signals[name].status == "observed"
+                                    for name in corroborators):
+            findings.append(Finding(category, "symptom", "insufficient",
+                                    f"{phase} is elevated, but observed subsystem signals do not corroborate it.",
+                                    {"phase": phase, "normal_or_noncorroborating_signals": list(corroborators)}))
+        elif elevated_phase:
             findings.append(Finding(category, "abstain", "unsupported",
                                     f"{phase} is elevated, but its subsystem is not observable in this trial.",
                                     {"phase": phase, "unsupported_or_missing_signals": missing or list(corroborators)}))

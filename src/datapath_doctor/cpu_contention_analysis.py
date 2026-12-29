@@ -92,6 +92,14 @@ def analyze_cohort(cohort_dir: str | Path, schema: dict) -> dict:
                                  if row["condition"] == condition)
         for condition in ("baseline", "fault", "recovery")
     }
+    psi_by_condition = {}
+    for condition in ("baseline", "fault", "recovery"):
+        psi_by_condition[condition] = _distribution(
+            trial.signals["cpu_psi_some_fraction"].value
+            for current_condition, trial in inference_trials
+            if current_condition == condition and
+            trial.signals["cpu_psi_some_fraction"].status == "observed"
+        )
     healthy_trials = [trial for condition, trial in inference_trials if condition == "baseline"]
     baseline_bands = fit_baseline(healthy_trials)
     candidate_summary = {}
@@ -114,6 +122,7 @@ def analyze_cohort(cohort_dir: str | Path, schema: dict) -> dict:
         "paired_recovery_minus_baseline_s": _distribution(
             row["recovery_minus_baseline_s"] for row in paired),
         "verified_helper_cpu_fraction_of_one_core": _distribution(helper_fractions),
+        "cpu_psi_some_fraction_by_condition": psi_by_condition,
         "prototype_candidate_outputs": candidate_summary,
         "interpretation_limit": (
             "This pilot verifies an active CPU contender and a model-load timing change. "

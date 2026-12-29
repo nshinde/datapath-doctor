@@ -71,24 +71,29 @@ has been performed.
 
 ## In progress
 
-- The user explicitly authorized starting fault experiments. The first pilot
-  is a balanced CPU-contention cohort: five baseline/fault/recovery blocks
-  during Qwen2.5-0.5B model startup, same process-local two-CPU affinity in
-  every condition, with one nice-10 helper pinned to one target CPU only in
-  fault trials. Each target process has a 30-second hard cap and each helper
-  is stopped immediately after the trial. See `CPU_CONTENTION.md`. The runner
-  captures helper PID, affinity, task CPU-time delta, CPU fraction, target
-  model-load phase, raw child manifest, logs, and checksums. It is committed
-  and locally tested. The first attempt reached one valid fault trial:
-  target model-load phase 4.453 s; the helper accumulated 15.24 CPU seconds
-  over the trial (0.986 of one CPU), confirming that the injected contender
-  was active. The following recovery trial completed, but its supervisor
-  manifest failed schema-semantic validation because disabled fault records
-  must use `not_applicable` authorization. The cohort stopped before further
-  trials; no later condition ran. The partial artifacts are preserved under
+- The user explicitly authorized bounded fault experiments. The CPU-contention
+  pilot completed five balanced baseline/fault/recovery blocks during public
+  Qwen2.5-0.5B startup, pinning the target to the same two guest CPUs in every
+  condition and adding one nice-10 helper on one target CPU only in fault
+  trials. All 15 target runs completed under the 30-second per-process cap.
+  Fault helpers consumed median 0.976 CPU (MAD 0.0078, range 0.968–0.986 of
+  one core), independently confirming an active contender. Model-load median /
+  MAD / min–max was 4.0635 / 0.0258 / 4.0343–4.0899 s baseline, 4.3221 /
+  0.0333 / 4.2887–4.4792 s fault, and 4.0894 / 0.0239 / 4.0650–4.1274 s
+  recovery. Every block's fault trial was slower than its paired baseline;
+  paired fault-minus-baseline median was 0.2787 s (MAD 0.0465, range
+  0.2322–0.4157 s). Recovery overlaps the baseline range. This is evidence
+  that the injected contender affected the full model-load phase on this
+  configuration; it does not isolate deserialization, and unknown ext4 cache
+  state is a limitation. It is a development pilot, not held-out diagnostic
+  accuracy. Validated raw artifacts are under
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/cpu-contention/90893a92f2ee4d6a91e4e2c353fa1e92/`.
+- The first cohort attempt is also retained under
   `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/cpu-contention/80d03ce2416240b4bc46d4e7ac72afe0/`.
-  The runner fix and regression test are in progress; the corrected cohort
-  will use a new directory, leaving this failed attempt intact.
+  Its first fault trial confirmed the helper was active, but the following
+  recovery manifest failed semantic validation due an incorrect authorization
+  value for disabled fault metadata. It stopped before further trials and is
+  excluded from the completed cohort. The schema fix has a regression test.
 
 - Storage observability calibration is implemented by
   `experiments/research/cache_calibration.py` and documented in

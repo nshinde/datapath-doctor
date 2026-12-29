@@ -38,6 +38,29 @@ nor assumed, so cache condition is recorded as unknown. Balanced order limits
 simple time-order bias; the five-trial cohort remains a pilot, not a final
 held-out diagnostic evaluation.
 
+## First pilot result
+
+The first attempt is preserved separately at cohort
+`80d03ce2416240b4bc46d4e7ac72afe0`. Its first injected trial completed and
+the helper used 0.986 of one CPU, but its following recovery supervisor
+manifest failed semantic validation because disabled-fault metadata had the
+wrong authorization value. That attempt stopped before further trials and is
+not part of the result below.
+
+The corrected, complete cohort is
+`90893a92f2ee4d6a91e4e2c353fa1e92`. All 15 child startup runs and supervisor
+manifests completed. Across five trials per condition, model-load median / MAD
+/ min–max were 4.0635 / 0.0258 / 4.0343–4.0899 s at baseline, 4.3221 / 0.0333
+/ 4.2887–4.4792 s under contention, and 4.0894 / 0.0239 / 4.0650–4.1274 s
+in recovery. The five within-block fault-minus-baseline differences had
+median 0.2787 s, MAD 0.0465 s, and range 0.2322–0.4157 s; every block's fault
+phase was slower than its baseline. The helper consumed median 0.976 of one
+CPU (MAD 0.0078, range 0.968–0.986), confirming the intended contender ran.
+Recovery and baseline ranges overlap. The observed model-load increase is
+consistent with CPU contention in this pilot, but the phase includes both
+file-read and deserialization work, cache state is unknown, and this is not
+held-out diagnostic accuracy or a causal estimate for other workloads.
+
 ## Reproduction
 
 From a clean committed research checkout on the A100 guest:

@@ -651,6 +651,9 @@ The software-injected chunked-read delay cohort is specified in
 or remote-filesystem conclusions.
 The pageable/pinned H2D pilot and its host-delay control are described in
 `experiments/research/H2D_TRANSFER.md`.
+The independently verified local-ext4 direct-read storage-contention pilot,
+including its two-block limits and unsuccessful helper attempt, is documented
+in `experiments/research/STORAGE_CONTENTION.md`.
 
 ## Development
 

@@ -263,16 +263,15 @@ has been performed.
 
 ## Next steps
 
-1. Connect the diagnostic rules to aligned lifecycle and subsystem telemetry.
-2. Implement controlled fault runners with independent subsystem telemetry.
-   Execute them only after the requested bounded pilot is explicitly
-   authorized; retain randomized/balanced baseline, fault and recovery runs.
-3. Separate development and held-out cohorts, then calculate localization
+1. Finish remaining bounded fault classes only within an approved allocation
+   and after presenting resource limits, isolation, cleanup and independent
+   ground truth for each potentially disruptive injection.
+2. Separate development and held-out cohorts, then calculate localization
    metrics against verified injected labels. Compare timing-only and
    independent-threshold baselines and paired instrumentation overhead.
-4. Repeat CogVideoX-2B trials and extend lifecycle/session telemetry where the
-   remaining allocation permits. Investigate compile/snapshot only after the
-   core held-out diagnostic evaluation.
+3. Extend session queueing and readiness measurements and repeat CogVideoX-2B
+   trials if allocation remains. Investigate compile/snapshot after core
+   diagnostic evaluation.
 
 ## Continued bounded fault experiments
 
@@ -283,17 +282,31 @@ has been performed.
   pageable, pinned, host-delay and recovery distributions and limitations are
   recorded in `H2D_TRANSFER.md`; it does not establish physical PCIe fault
   localization.
-- The storage-contention runner and experiment plan are staged locally. It
+- The storage-contention runner and experiment plan were committed and pushed.
   uses aligned, paced `O_DIRECT` reads from the dedicated payload, with helper
   `/proc/PID/io` and `/sys/dev/block/253:1/stat` as independent delivery
   signals. A separate 4 MiB calibration read produced 4,194,304 process
-  `read_bytes`, 8,192 device sectors and 8 device read requests. The runner's
-  three focused tests and full local suite pass (170 passed, 2 skipped); the
-  full A100 suite also passes (170 passed, 2 skipped). No storage fault has
-  run yet; it is pending the requested specific authorization.
-- Remaining planned cohorts are storage read contention, bounded memory
-  allocation/pressure if independently observable, inference queueing, and
-  combined faults. Each will be retained even if telemetry fails to confirm
-  the intended subsystem. Storage contention has not yet been run: the
-  dedicated 256 MiB local-ext4 payload exists, but use of direct reads and
-  their limits must be reviewed and authorized before execution.
+  `read_bytes`, 8,192 device sectors and 8 device read requests. After adding
+  the rewind regression test, the full local and A100 suites pass (171 passed,
+  2 skipped each). The approved corrected storage pilot completed two balanced
+  blocks; both fault helpers delivered exactly 512 MiB and were independently
+  verified by process I/O and device sector counters. Model-load medians/MADs/
+  ranges were baseline 4.0841/0.0229/4.0612–4.1069 s, fault
+  4.0891/0.0122/4.0769–4.1013 s, recovery 4.0734/0.0108/4.0626–4.0842 s.
+  Paired fault-minus-baseline differences were +0.0401 and -0.0300 s. Both
+  fault-phase model-load process `read_bytes` deltas were zero; system CPU PSI
+  fractions were 0.1278 and 0.1280. Direct contention was delivered to
+  `/dev/vda1`, but no consistent startup slowdown was observed. The small
+  sample does not support a storage root-cause diagnosis. Full details and
+  limitations are in `STORAGE_CONTENTION.md`; raw files remain in the
+  persistent filesystem under `runs/storage-contention/5bab3d1c919f465fb72def7bafb0506d/`.
+- Preserved failures include two setup attempts that stopped before fault
+  injection (temporary test interpreter lacked Transformers; resolving the
+  model venv symlink bypassed its packages) and a five-block helper attempt
+  that read only one 256 MiB pass before EOF. That unsuccessful cohort remains
+  at `runs/storage-contention/f9b25f3e164a46819c3f371160acf4b9/`; it is
+  excluded from successful pilot statistics. Total direct-read traffic across
+  attempts stayed below the approved 2.5 GiB maximum.
+- The A100 is idle after the storage cohort. Memory pressure, application-level
+  inference queueing and combined bottleneck experiments remain outstanding;
+  the storage pilot does not complete the full research evaluation.

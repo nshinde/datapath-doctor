@@ -34,8 +34,40 @@ reside on `/dev/vda1` (ext4). This calibrates the guest-visible indicators for
 the payload read; it does not establish the storage device's physical
 identity, nor does it show that the model weights are uncached.
 
-## Authorization status
+## A100 pilot result
 
-This fault has not run. It is intentionally a bounded but disruptive storage
-load. Execution requires the user's approval of the limits above. No direct
-read helper will be started before approval.
+The user approved the stated bound. The successful corrected cohort is
+`5bab3d1c919f465fb72def7bafb0506d`, with two balanced randomized blocks
+(seed 7302). All six Qwen2.5-0.5B startup runs completed. In both fault trials,
+the helper returned success after exactly 536,870,912 direct-read bytes;
+process `read_bytes` increased by the same amount and device `253:1` advanced
+1,048,576 sectors. Both independent checks verified delivery. Baseline and
+recovery block-sector deltas were zero. Model-weight cache state remains
+unknown.
+
+Model-load seconds, reported as median / MAD / range, were 4.0841 / 0.0229 /
+4.0612–4.1069 at baseline, 4.0891 / 0.0122 / 4.0769–4.1013 under fault, and
+4.0734 / 0.0108 / 4.0626–4.0842 in recovery. Within-block fault-minus-
+baseline differences were +0.0401 s and -0.0300 s (median +0.0050 s, range
+-0.0300 to +0.0401 s). The sample is too small for a general conclusion; it
+does not show a consistent model-load increase from the delivered direct-read
+contention. During both model-load phases the target process reported zero
+`read_bytes`; system-wide CPU PSI `some` fractions were 0.1278 and 0.1280.
+The data verify that direct reads reached the same guest block device, but do
+not establish that storage contention delayed this cached model load or
+support a storage root-cause diagnosis.
+
+The corrected cohort consumed 1 GiB of helper reads. A prior five-block
+unsuccessful cohort, `f9b25f3e164a46819c3f371160acf4b9`, is retained: all five
+helpers read one 256 MiB pass, then failed at EOF because the helper did not
+rewind before its second pass. Their model runs completed, but those trials
+are invalid for the intended 512 MiB injection and are excluded from the
+corrected cohort statistics. The two earlier setup failures
+(`756f099f9c6a4289ac619c884ed21d23` and
+`d42e0fa4ecb74c98b9fe9430346c54a9`) stopped before any injected reads. Total
+direct-read traffic across the failed and corrected cohorts was approximately
+2.25 GiB, below the approved 2.5 GiB cumulative maximum. The separate 4 MiB
+calibration read is documented above.
+
+Raw runs and summaries remain on the persistent filesystem under
+`/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/storage-contention/`.

@@ -118,6 +118,36 @@ def test_cgroup_memory_pressure_supports_slow_model_load_candidate():
     assert candidate.classification == "root_cause_candidate"
 
 
+def test_verified_model_weight_reads_support_slow_model_load_candidate():
+    trials = [InferenceTrial(
+        {"model_load": value},
+        {"model_weight_read_fraction": Signal(0.0, "proc_io/model_bytes", "observed", "ratio")},
+    ) for value in (3.57, 3.65, 3.70, 3.72, 3.75)]
+    baseline = fit_baseline(trials)
+    findings = diagnose(InferenceTrial(
+        {"model_load": 4.27},
+        {"model_weight_read_fraction": Signal(1.0, "proc_io/model_bytes", "observed", "ratio")},
+    ), baseline)
+    finding = next(item for item in findings if item.category == "storage_cache_model_load")
+    assert finding.classification == "root_cause_candidate"
+    assert finding.confidence == "corroborated"
+
+
+def test_unknown_model_weight_read_telemetry_does_not_name_storage_cause():
+    trials = [InferenceTrial(
+        {"model_load": value},
+        {"model_weight_read_fraction": Signal(0.0, "proc_io/model_bytes", "observed", "ratio")},
+    ) for value in (3.57, 3.65, 3.70, 3.72, 3.75)]
+    baseline = fit_baseline(trials)
+    findings = diagnose(InferenceTrial(
+        {"model_load": 4.27},
+        {"model_weight_read_fraction": Signal(None, "proc_io/model_bytes", "unsupported", "ratio")},
+    ), baseline)
+    finding = next(item for item in findings if item.category == "storage_cache_model_load")
+    assert finding.classification == "abstain"
+    assert finding.confidence == "unsupported"
+
+
 def test_slow_model_load_with_normal_system_psi_remains_a_symptom():
     trials = [InferenceTrial(
         {"model_load": value},

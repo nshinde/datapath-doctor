@@ -23,6 +23,7 @@ development baseline and multiplier before held-out evaluation.
 | Phase outlier | Corroborating outlier | Output |
 |---|---|---|
 | storage read | task storage fetch, I/O PSI, or device await | storage root-cause candidate |
+| model load | process `read_bytes` normalized by model-weight bytes | model-weight cache/storage candidate |
 | deserialization | process CPU fraction or CPU PSI | CPU deserialization candidate |
 | host allocation | memory PSI or allocation stall | memory candidate |
 | host-to-device | CUDA event transfer interval or GPU copy utilization | transfer candidate |
@@ -42,17 +43,17 @@ the existing training diagnosis interface.
 
 ## Limitations and evaluation gate
 
-This is a software design and unit-tested implementation. The queue rule has
-been exercised on a controlled A100 workload, but the engine has not been
-evaluated on a held-out set. The Qwen startup runner records task
+This is a software design and unit-tested implementation. Held-out queue, CPU,
+and memory cohorts have been evaluated; the engine did not outperform
+phase-timing or independent-threshold baselines on the small memory cohort.
+The Qwen startup runner records task
 `/proc/self/io` deltas and system-wide CPU PSI deltas over model load where
 available; the standalone queue runner records request queue and CUDA-event
 timing. There is no continuous GPU utilization collection or complete
 timestamp-aligned telemetry across all subsystems. Do not report
 precision, recall, F1, false-positive rate, top-k accuracy, detection latency,
-abstention performance, or overhead until approved intervention/recovery
-trials and independent subsystem measurements exist. Do not tune the rule set
-on held-out data.
+abstention performance, or overhead beyond the evaluated cohorts. Keep rule
+development and held-out interventions separate.
 
 The five-block two-client Qwen cohort now records request enqueue, dequeue and
 completion times independently of CUDA-event execution. The burst condition
@@ -93,3 +94,14 @@ returned symptom/insufficient evidence for each fault. This records a
 localization miss under the available sensor. It is not a held-out metric or
 an estimate of false-negative rate; per-cgroup or per-CPU run-queue evidence
 is a candidate for the next calibration.
+
+The model-weight cache rule requires both a robust high-outlier `model_load`
+phase and a high robust outlier in process `read_bytes` normalized by total
+model-weight bytes. Missing or unsupported process I/O remains missing; zero
+`mincore` on attached virtiofs is never used as a cold label. The
+Qwen2.5-0.5B and 7B controlled local-ext4 cohorts established pre-load
+residency independently and measured 988 MB and 15.23 GB of process reads in
+cold trials versus zero in warm trials. The 0.5B cohort is being used for rule
+development; a separate 0.5B cache cohort is required for held-out diagnostic
+metrics. The measured cache effect is localized to model-load duration and
+does not extend to first-token latency.

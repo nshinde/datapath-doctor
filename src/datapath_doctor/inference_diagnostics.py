@@ -120,6 +120,9 @@ def diagnose(trial: InferenceTrial, baseline: Mapping[str, RobustBand]) -> list[
     rules = (
         ("storage", "storage_read", ("storage_fetch_bytes", "io_psi_some", "device_await_ms"),
          "Storage read phase is elevated with independent I/O evidence."),
+        ("storage_cache_model_load", "model_load",
+         ("model_weight_read_fraction",),
+         "Model-load phase is elevated with process reads proportional to model-weight size."),
         ("cpu_deserialization", "deserialize", ("process_cpu_fraction", "cpu_psi_some"),
          "Deserialization phase is elevated with independent CPU pressure evidence."),
         ("cpu_model_load", "model_load", ("cpu_psi_some_fraction",

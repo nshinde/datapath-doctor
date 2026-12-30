@@ -681,6 +681,11 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
 
 ## Current outstanding work
 
+- Added a baseline-calibrated model-weight cache candidate rule and an offline
+  held-out evaluator comparing phase-timing-only, independent normalized
+  `read_bytes`, and the cross-layer engine. Unit tests cover evidence and
+  unknown-signal abstention. The 0.5B cache cohort is development data; an
+  independent 0.5B cohort and A100 suite are pending.
 - Combined-bottleneck conditions and independent ground-truth evaluation of
   simultaneous causes.
 - Additional held-out fault categories and models; broader top-k localization

@@ -611,6 +611,9 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   `3e38031c81a1a0084107fa94c00aaa154b1ba010226a46667e35c273b2608941`.
 - Full suite after adding the analyzer passed locally (`210 passed, 2 skipped`)
   and on A100 (`212 passed`).
+- The compile-cache runner now accepts an explicit pinned model identifier and
+  revision, so the same protocol can be repeated on Qwen2.5-7B. The 0.5B
+  three-block result remains the only compile-cache workload measured so far.
 
 ## Current outstanding work
 

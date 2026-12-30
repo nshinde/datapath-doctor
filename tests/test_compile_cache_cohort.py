@@ -44,9 +44,12 @@ def test_trial_preserves_child_failure_without_raw_output(tmp_path, monkeypatch)
     python_link.symlink_to(sys.executable)
     result = runner.run_trial("baseline", 1, cohort, tmp_path / "model",
                               python_link, tmp_path / "cache",
-                              "unit-test authorization")
+                              "unit-test authorization", "Qwen/Qwen2.5-7B",
+                              "fixed-model-revision")
     trial_dir = runner.Path(result["run_dir"])
     assert observed["command"][0] == str(python_link)
+    assert observed["command"][observed["command"].index("--model") + 1] == "Qwen/Qwen2.5-7B"
+    assert observed["command"][observed["command"].index("--model-revision") + 1] == "fixed-model-revision"
     assert result["status"] == "failed"
     assert (trial_dir / "raw.json").is_file()
     assert (trial_dir / "stderr.log").read_text() == "argparse failure"

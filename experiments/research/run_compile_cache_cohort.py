@@ -66,7 +66,7 @@ def internal_trial(args):
     started = time.perf_counter()
     raw = {
         "run_id": args.run_id, "block": args.block, "condition": args.condition,
-        "model": MODEL_ID, "model_revision": MODEL_REVISION,
+        "model": args.model, "model_revision": args.model_revision,
         "torch_version": torch.__version__, "cuda_runtime": torch.version.cuda,
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
         "env_cache_before": env_before, "cache_dir": str(cache_dir) if cache_dir else None,
@@ -158,7 +158,7 @@ def balanced_order(repetitions, seed):
 
 
 def run_trial(condition, block, cohort, model_dir, model_python, cache_base,
-              authorization):
+              authorization, model=MODEL_ID, model_revision=MODEL_REVISION):
     run_id = uuid.uuid4().hex
     run = cohort / f"{block:02d}-{condition}-{run_id}"
     run.mkdir(parents=True, exist_ok=False)
@@ -166,7 +166,8 @@ def run_trial(condition, block, cohort, model_dir, model_python, cache_base,
     command = [str(model_python), str(Path(__file__).resolve()), "--internal-trial",
                "--condition", condition, "--block", str(block), "--run-id", run_id,
                "--run-dir", str(run), "--model-dir", str(model_dir),
-               "--budget-authorization", authorization]
+               "--budget-authorization", authorization,
+               "--model", model, "--model-revision", model_revision]
     if cache_dir:
         command.extend(["--cache-dir", str(cache_dir)])
     env = dict(os.environ)
@@ -208,9 +209,9 @@ def run_trial(condition, block, cohort, model_dir, model_python, cache_base,
                         "software": {"python": raw.get("python_version"),
                                      "torch": raw.get("torch_version"),
                                      "cuda_runtime": raw.get("cuda_runtime")}},
-        "workload": {"name": "qwen_0.5b_torch_compile_cache",
-                     "command": command, "model": MODEL_ID,
-                     "model_provenance": MODEL_REVISION,
+        "workload": {"name": f"{model.rsplit('/', 1)[-1]}_torch_compile_cache",
+                     "command": command, "model": model,
+                     "model_provenance": model_revision,
                      "parameters": {"condition": condition, "balanced_block": block,
                                     "compile_mode": "default" if condition != "baseline" else "disabled",
                                     "cache_location": str(cache_dir) if cache_dir else None,
@@ -250,6 +251,8 @@ def cohort(args):
         raise SystemExit("repetitions must be between 1 and 5")
     if not args.model_dir.is_dir() or not (args.model_dir / "config.json").is_file():
         raise SystemExit("model directory must contain the pinned local model")
+    if not args.model.strip() or not args.model_revision.strip():
+        raise SystemExit("model identifier and pinned revision must be nonempty")
     if not args.model_python.is_file() or not os.access(args.model_python, os.X_OK):
         raise SystemExit("model-python must be executable")
     if os.stat(args.model_dir).st_dev != os.stat("/home/ubuntu").st_dev:
@@ -271,7 +274,8 @@ def cohort(args):
     print(f"Cohort: {cohort_dir}", flush=True)
     for block, condition in order:
         result = run_trial(condition, block, cohort_dir, args.model_dir.resolve(),
-                           args.model_python.absolute(), cache_base, args.budget_authorization)
+                           args.model_python.absolute(), cache_base, args.budget_authorization,
+                           args.model, args.model_revision)
         results.append(result)
         write_json(cohort_dir / "cohort-progress.json", {
             "cohort_id": cohort_id, "seed": args.seed, "order": order,
@@ -298,6 +302,8 @@ def main(argv=None):
     parser.add_argument("--run-dir", type=Path)
     parser.add_argument("--cache-dir", type=Path)
     parser.add_argument("--model-dir", type=Path)
+    parser.add_argument("--model", default=MODEL_ID)
+    parser.add_argument("--model-revision", default=MODEL_REVISION)
     parser.add_argument("--model-python", type=Path)
     parser.add_argument("--cache-root", type=Path)
     parser.add_argument("--output-root", type=Path)

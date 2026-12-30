@@ -426,6 +426,12 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   620 referenced artifacts: all schemas, semantic checks and SHA-256 values
   validated. The seven failed runs remain present and validly labeled; none
   were removed from the ledger.
+- After the audit, the persistent repository checkout was synchronized to
+  `cc889b5`. A source archive and complete Git bundle were generated and
+  verified on the attached filesystem. At that snapshot, tar SHA-256 was
+  `7e56c1db4a7bf360d61ec1c6aa56581fabb06165076de55ac24a2538153ace02` and
+  bundle SHA-256 was
+  `4d367b4a9d917aba715edce7ef2c8d50fe5f07001a3842e308ba4d01d4976b44`.
 
 ## Current outstanding work
 

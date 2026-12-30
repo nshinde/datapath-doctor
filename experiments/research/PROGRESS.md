@@ -576,27 +576,12 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   `13ef75443a40056e08650f582514b0e3ea9aafbbafda34926421c246bab1ddf1`.
 - Full suite passed locally after evaluator addition (`206 passed, 2 skipped`)
   and on A100 (`208 passed`).
-- Added a frozen held-out evaluator that calibrates only on development
-  baseline/recovery trials, compares phase-timing-only, independent PSI
-  threshold and the evidence engine, and defines treatment ground truth using
-  verified helper RSS plus kernel `memory.high` events (not PSI). Focused local
-  tests pass (`14 passed` across the new evaluator, memory analysis and
-  diagnostic tests). Full local and A100 suites for this evaluator revision
-  are pending; A100 at `91535bd` passed `207 tests`.
-- The first revised 7 GiB cohort `946022be01ee4a03a74e008cb3e8abef` is
-  incomplete and preserved on the persistent filesystem. Baseline block 1
-  completed; fault block 1 was marked failed because the 6 GiB helper request
-  reached about 5.6 GiB RSS before its deadline. During that trial the cgroup
-  recorded 34,081 high events and 24.8 seconds of PSI; the model-load phase
-  recorded 2,155 high events and 0.151 seconds of PSI. Model-load time was
-  4.548 s versus 4.513 s in its baseline. This is an ineffective treatment
-  under the planned full-allocation criterion, not a completed result. The
-  cohort runner stopped after this failed fault, so remaining blocks were not
-  run. A second protocol revision lowers the bounded helper request to 5 GiB,
-  waits at a target-side release barrier until RSS verifies allocation, takes
-  independent phase telemetry after the barrier, and preserves the full
-  balanced trial order after failures. Local suite for this revision passes
-  (`205 passed, 2 skipped`); the A100 suite is pending.
+- Compile-cache preflight confirms PyTorch 2.7.0, CUDA 12.8, Triton 3.3.0,
+  `torch.compile`, and an available A100. No `cuda-checkpoint` or
+  `nvidia-snapshot` executable was found; application GPU-state restore was
+  not exercised because no compatible checkpoint interface was identified. A
+  reproducible cold/warm compile-cache cohort and unit tests are implemented;
+  the A100 run has not started.
 
 ## Current outstanding work
 
@@ -604,12 +589,10 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   simultaneous causes.
 - Additional held-out fault categories and models; broader top-k localization
   and online detection-latency assessment; paired instrumentation overhead.
-- Extend memory-pressure severity and workload/model coverage to test whether
-  cross-layer localization adds value beyond the phase-timing and PSI
-  threshold baselines; report paired instrumentation overhead separately
-  because the startup cohort has only instrumented runs.
+- Extend memory-pressure severity and model coverage. The first held-out
+  memory cohort matches both simpler baselines, so no incremental engine value
+  is claimed; paired instrumentation overhead remains unmeasured.
 - Broader session lengths, queue arrival patterns and serving implementations;
-  compile-cache and checkpoint/restore evaluation; stronger per-process CPU
-  and GPU/storage telemetry.
+  compile-cache evaluation; stronger per-process CPU and GPU/storage telemetry.
 - Systematic related-work verification and manuscript review. No merge to
   `main`, instance termination, or paper submission has occurred.

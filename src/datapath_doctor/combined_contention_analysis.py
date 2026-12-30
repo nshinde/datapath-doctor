@@ -61,6 +61,8 @@ def analyze_cohort(cohort_dir: Path):
         records.append((record, raw, manifest_path))
     block_values = {}
     target_read_bytes = {}
+    cpu_psi_by_condition = {}
+    cpu_psi_block_values = {}
     storage_io_records = []
     cpu_time_records = []
     seen = set()
@@ -86,6 +88,10 @@ def analyze_cohort(cohort_dir: Path):
         child_raw = json.loads(child_raws[0].read_text(encoding="utf-8"))
         io_delta = child_raw.get("phase_system_signals", {}).get("model_load", {}).get("process_io_delta", {})
         target_read_bytes.setdefault(condition, []).append(io_delta.get("read_bytes"))
+        cpu_psi = child_raw.get("phase_system_signals", {}).get("model_load", {}).get(
+            "cpu_psi_some_fraction")
+        cpu_psi_by_condition.setdefault(condition, []).append(cpu_psi)
+        cpu_psi_block_values.setdefault(block, {})[condition] = cpu_psi
         if raw["storage_helper"]["verified"]:
             storage_io_records.append({"helper_bytes": raw["storage_helper"]["bytes_read"],
                                        "process_read_bytes": raw["storage_helper"]["proc_read_bytes"],
@@ -121,6 +127,15 @@ def analyze_cohort(cohort_dir: Path):
             "verified_device_sector_delta": distribution(item["device_sector_delta"]
                                                           for item in storage_io_records),
             "verified_cpu_helper_cpu_time_s": distribution(cpu_time_records),
+            "system_cpu_psi_some_fraction_by_condition": {
+                condition: distribution(values) for condition, values in cpu_psi_by_condition.items()
+            },
+            "cpu_psi_some_fraction_paired_cpu_minus_baseline": distribution(
+                cpu_psi_block_values[block]["cpu"] - cpu_psi_block_values[block]["baseline"]
+                for block in sorted(cpu_psi_block_values)
+                if cpu_psi_block_values[block].get("cpu") is not None
+                and cpu_psi_block_values[block].get("baseline") is not None
+            ),
         },
         "delivery_validation": {"storage_confirmed_trials": verified_counts["storage"],
                                 "cpu_confirmed_trials": verified_counts["cpu"],

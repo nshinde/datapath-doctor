@@ -113,6 +113,8 @@ def main(argv=None):
     parser.add_argument("--device", choices=["cuda:0"], default="cuda:0")
     parser.add_argument("--dtype", choices=["float16", "bfloat16"], default="float16")
     parser.add_argument("--prompt", default="Datapath diagnostics begin with")
+    parser.add_argument("--model-load-start-marker", type=Path,
+                        help="Write a synchronization marker immediately before model loading")
     parser.add_argument("--budget-authorization", required=True)
     parser.add_argument("--output-root", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -180,6 +182,7 @@ def main(argv=None):
            "first_token_latency_s": None, "gpu_allocated_peak_bytes": None,
            "cuda_event_durations": [],
            "phase_system_signals": {},
+           "model_load_start_marker_written": False,
            "lifecycle": {"model_ready_elapsed_s": None,
                          "request_start_elapsed_s": None}}
     exit_code = 0
@@ -210,6 +213,11 @@ def main(argv=None):
         cpu_psi_before = psi_total_snapshot()
         schedstat_before = process_schedstat_snapshot()
         cgroup_memory_before = cgroup_memory_snapshot()
+        if args.model_load_start_marker:
+            marker = args.model_load_start_marker.resolve()
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text("model_load_start\n", encoding="utf-8")
+            raw["model_load_start_marker_written"] = True
         model = profiler.measure(
             "model_load",
             lambda: AutoModelForCausalLM.from_pretrained(

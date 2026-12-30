@@ -96,13 +96,17 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
     monkeypatch.setattr(runner, "git", lambda *args: "a" * 40 if args[0] == "rev-parse" else "")
     output_root = tmp_path / "runs"
     manifests = []
-    for _ in range(2):
+    marker = tmp_path / "model-load-started.marker"
+    for index in range(2):
         previous_runs = set(output_root.iterdir()) if output_root.exists() else set()
-        assert runner.main([
+        arguments = [
             "--model-dir", str(model_dir), "--model", "public-test-model",
             "--model-revision", "fixed-test-revision", "--budget-authorization", "unit-test",
             "--output-root", str(output_root),
-        ]) == 0
+        ]
+        if index == 1:
+            arguments.extend(["--model-load-start-marker", str(marker)])
+        assert runner.main(arguments) == 0
         new_runs = set(output_root.iterdir()) - previous_runs
         assert len(new_runs) == 1
         run, = new_runs
@@ -112,6 +116,9 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
         validate_record(record, json.loads(runner.SCHEMA.read_text()), run)
         assert record["status"] == "completed"
         assert raw["output_tokens"] == 1
+        assert raw["model_load_start_marker_written"] is (index == 1)
+        if index == 1:
+            assert marker.read_text() == "model_load_start\n"
         assert raw["first_token_latency_s"] >= 0
         assert [event["phase"] for event in raw["cuda_event_durations"]] == [
             "host_to_device", "warmup", "first_token",

@@ -138,6 +138,15 @@ def process_rss_bytes(pid):
     return None
 
 
+def verified_helper_rss(process_rss, helper_record, condition):
+    measured = process_rss
+    if measured is None and helper_record:
+        measured = helper_record.get("vmrss_bytes")
+    verified = bool(condition == "fault" and helper_record and measured is not None
+                    and measured >= MAX_ALLOCATION_BYTES * 0.90)
+    return measured, verified
+
+
 def memory_helper_script():
     size_gib = MAX_ALLOCATION_BYTES // 1024**3
     return ("import json,mmap,os,sys,time\n"
@@ -189,7 +198,20 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
     t0 = time.monotonic()
     try:
         cache_advice = advise_model_weights_cold(model_args[model_args.index("--model-dir") + 1])
+        marker_path = run / "model-load-started.marker"
         if condition == "fault":
+            command.extend(["--model-load-start-marker", str(marker_path)])
+        target = subprocess.Popen(
+            command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, preexec_fn=lambda: set_affinity(target_cpus), start_new_session=True)
+        if condition == "fault":
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline and not marker_path.exists():
+                if target.poll() is not None:
+                    break
+                time.sleep(0.01)
+            if not marker_path.exists():
+                raise RuntimeError("target did not reach model_load before synchronization cap")
             helper = subprocess.Popen(
                 [sys.executable, "-c", memory_helper_script(), str(helper_record_path)],
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
@@ -202,9 +224,6 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
                 time.sleep(0.05)
             if not helper_record_path.exists():
                 raise RuntimeError("memory helper did not reach its bounded allocation")
-        target = subprocess.Popen(
-            command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, preexec_fn=lambda: set_affinity(target_cpus), start_new_session=True)
         try:
             out, err = target.communicate(timeout=MAX_SECONDS)
             status = "completed" if target.returncode == 0 else "failed"
@@ -215,7 +234,9 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
     except BaseException as exc:
         err += f"supervisor failure: {type(exc).__name__}: {exc}\n"
         status = "failed"
-    helper_rss = process_rss_bytes(helper.pid) if helper else None
+    helper_record = json.loads(helper_record_path.read_text()) if helper_record_path.exists() else None
+    helper_process_rss = process_rss_bytes(helper.pid) if helper else None
+    helper_rss, helper_rss_verified = verified_helper_rss(helper_process_rss, helper_record, condition)
     cgroup_during = cgroup_snapshot(target_cgroup)
     system_after = system_snapshot()
     if helper and helper.poll() is None:
@@ -225,10 +246,10 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
             pass
     stop_process(helper)
     stop_process(target)
+    (run / "model-load-started.marker").unlink(missing_ok=True)
     helper_stderr = (helper.stderr.read().decode("utf-8", errors="replace")[-4000:]
                      if helper and helper.stderr else "")
     elapsed = time.monotonic() - t0
-    helper_record = json.loads(helper_record_path.read_text()) if helper_record_path.exists() else None
     child_manifests = list(model_root.glob("*/manifest.json"))
     child_manifest = child_manifests[0] if len(child_manifests) == 1 else None
     child = json.loads(child_manifest.read_text()) if child_manifest else None
@@ -243,8 +264,6 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
         before, during = cgroup_before.get("memory_current"), cgroup_during.get("memory_current")
         if before is not None and during is not None:
             cgroup_delta = during - before
-    helper_rss_verified = bool(condition == "fault" and helper_record and helper_rss is not None
-                               and helper_rss >= MAX_ALLOCATION_BYTES * 0.90)
     if condition == "fault" and not helper_rss_verified:
         status = "failed"
     (run / "stdout.log").write_text(out, encoding="utf-8")

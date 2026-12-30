@@ -113,3 +113,18 @@ schedulers, workloads, fault categories or hardware. Queue-rule accuracy is
 reported separately from the combined CPU/storage results, which exposed an
 observed CPU localization miss. Paired instrumentation overhead is still
 unmeasured.
+
+On the held-out set, timing-only detected all five positives and raised one
+false positive among 25 negatives (precision 0.833, recall 1.0, F1 0.909, FPR
+0.040). The independent threshold comparator and evidence engine each returned
+5 TP, 0 FP, 25 TN and 0 FN (precision, recall, F1 and top-1 queue localization
+all 1.0; FPR and positive-case root-cause abstention 0). The correctly detected
+positive queue-wait proxy had median/MAD/range 18.904/0.125/18.721–20.493 ms.
+The five-block percentile bootstrap is degenerate at [1.0, 1.0] for the two
+perfect methods because no sampled block changes their classification; that
+interval must not be read as high precision of the estimate. Timing-only F1's
+interval was 0.769–1.0, with FPR 0–0.12. The comparison shows this simple
+threshold baseline matches the evidence engine on this narrow task; it does
+not establish incremental diagnostic value. Evaluation JSON SHA-256 is
+`feeb9151d83b27c8e72f9b81fa0a315068fa43a9d293f7a587dc97cdde6408fc`; its
+manifest and every referenced artifact validate.

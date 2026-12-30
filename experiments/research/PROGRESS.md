@@ -472,18 +472,27 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   request-level timing and threshold comparators, evidence-engine queue
   localization, and block-bootstrap uncertainty. Synthetic evaluator tests
   pass locally (`198 passed, 2 skipped`). Actual held-out diagnostic metrics,
-  A100 regression, and persistent manifest registration are pending; no
-  accuracy result is claimed yet.
+  The A100 regression suite then passed 200 tests with pytest plugin autoload
+  disabled to avoid an incompatible host-installed `libtmux` plugin. The
+  held-out results were timing-only 5 TP/1 FP/24 TN/0 FN (precision 0.833,
+  recall 1.0, F1 0.909, FPR 0.040); independent threshold and evidence engine
+  each had 5 TP/0 FP/25 TN/0 FN (all four metrics 1.0, top-1 queue localization
+  1.0, evidence-engine positive abstention 0). Positive queue-wait proxy
+  median/MAD/range was 18.904/0.125/18.721–20.493 ms. With five blocks, the
+  bootstrap interval for perfect methods is degenerate and not strong
+  uncertainty evidence. The evidence engine did not outperform the simple
+  threshold on this task. The completed evaluation JSON is registered in the
+  held-out manifest; SHA-256 is
+  `feeb9151d83b27c8e72f9b81fa0a315068fa43a9d293f7a587dc97cdde6408fc`.
+  Scope remains one model, one GPU guest, one FIFO worker and five positives.
 
 ## Current outstanding work
 
 - Combined-bottleneck conditions and independent ground-truth evaluation of
   simultaneous causes.
-- A frozen development set and held-out healthy/fault/recovery runs; comparison
-  against phase-timing-only and independent-threshold baselines; precision,
-  recall, F1, false-positive rate, top-k localization, abstention, detection
-  latency and paired instrumentation overhead. The queue-only held-out
-  evaluation is now implemented but still needs A100 execution and review.
+- Held-out general diagnostic evaluation beyond the queue-only condition,
+  including additional fault categories and models; broader top-k localization
+  and detection-latency assessment; paired instrumentation overhead.
 - Real memory pressure under safe, bounded conditions. The 4 GiB process
   allocation did not create pressure on this 223 GiB-available guest.
 - Broader session lengths, queue arrival patterns and serving implementations;

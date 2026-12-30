@@ -27,7 +27,8 @@ files, but `memory.high` and `memory.max` were both `max` and not writable in
 the base session scope. At preflight, cgroup and system memory PSI totals were
 zero. A later no-op user-systemd-scope preflight successfully applied and
 read back temporary values of `memory.high=6442450944`,
-`memory.max=10737418240`, and `memory.swap.max=0`; this makes a bounded,
+`memory.max=10737418240`, and `memory.swap.max=0`. A second no-op preflight
+verified the revised 7 GiB high watermark below. These checks make a bounded,
 cgroup-local pressure trial possible without changing the base session scope.
 ## A100 allocation result
 
@@ -78,12 +79,14 @@ allocation and PSI/events to determine whether it produced actual pressure.
 ## Cgroup-limited pressure design
 
 The follow-up uses a temporary `systemd-run --user --scope --collect` with
-`MemoryHigh=6G`, `MemoryMax=10G`, and `MemorySwapMax=0`. The Qwen2.5-0.5B
+`MemoryHigh=7G`, `MemoryMax=10G`, and `MemorySwapMax=0`. The Qwen2.5-0.5B
 target, cohort runner, and helper are descendants of that one scope. In fault
 trials only, a separate helper pinned to an otherwise unused guest CPU
 allocates and touches 6 GiB and exits after at most 30 seconds. Baseline and
-recovery use the same scope limits without the helper. The model-startup
-target has a 60-second cap. Scope limits are checked from the active cgroup
+recovery use the same scope limits without the helper. The helper starts at
+the target's model-load boundary, and its 30-second hard deadline includes
+page touching and hold time. The model-startup target has a 60-second cap.
+Scope limits are checked from the active cgroup
 before the cohort starts and recorded in every trial manifest. The runner
 terminates only its child process groups; the temporary systemd scope is
 collected when the cohort exits. No base user-session or host-wide limit is
@@ -91,17 +94,29 @@ changed.
 
 ```bash
 systemd-run --user --scope --collect \
-  --property=MemoryHigh=6442450944 \
+  --property=MemoryHigh=7516192768 \
   --property=MemoryMax=10737418240 \
   --property=MemorySwapMax=0 \
-  env PYTHONPATH=src /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
+  --setenv=PYTHONPATH=/lambda/nfs/datapath-doctor-research/inference-2026-12-29/repo/src \
+  /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
   experiments/research/run_memory_allocation_cohort.py \
   --model-dir /home/ubuntu/inference-research/models/Qwen2.5-0.5B \
   --model-revision 060db6499f32faf8b98477b0a26969ef7d8b9987 \
   --model-python /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
   --repetitions 5 --seed 91201 --cpus 0 1 \
-  --memory-high-bytes 6442450944 --memory-max-bytes 10737418240 \
+  --memory-high-bytes 7516192768 --memory-max-bytes 10737418240 \
   --memory-swap-max-bytes 0 \
   --budget-authorization "user-authorized bounded cgroup memory-pressure cohort" \
   --output-root /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-development
 ```
+
+Three initial attempts under `MemoryHigh=6G` are preserved as failed runner
+trials. Helper RSS or cgroup telemetry confirmed allocation and pressure in
+the helper interval, but the first attempt lacked phase synchronization and
+the next two timed out waiting for the throttled helper. Phase-aligned child
+telemetry in the first attempt with a model-load marker recorded zero cgroup
+memory PSI during `model_load`; none establishes a memory-pressure effect on
+model loading. The supervisor wait now matches the helper's 30-second cap.
+The 7 GiB watermark aims to let the helper finish before target plus helper
+use crosses the high watermark; phase PSI and events still decide whether
+treatment was effective during model load. The first 7 GiB cohort is pending.

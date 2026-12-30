@@ -530,14 +530,32 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   timeout/setup failures. No run remains labeled running. GPU is idle after
   cleanup; the instance remains available for subsequent authorized work.
 
+- Memory-pressure follow-up: three attempts with a temporary user-systemd
+  scope (`memory.high=6 GiB`, `memory.max=10 GiB`, swap disabled) are retained
+  as failures. Allocation and cgroup pressure were observed during helper
+  execution, but the first lacked phase synchronization and the next two
+  timed out while waiting for the throttled helper. In the synchronized
+  attempt, model-load cgroup PSI remained zero. No memory-pressure effect on
+  model loading is claimed. The runner now starts the helper at the target's
+  model-load marker, enforces a 30-second helper deadline, waits the full
+  helper window, and records cgroup PSI/events around the phase. A no-op scope
+  preflight verified the revised `memory.high=7 GiB`, `memory.max=10 GiB`,
+  swap-disabled limits. The corresponding five-block development cohort is
+  pending; its manifest and all ineffective trials will be retained.
+- Source at `3586697` passed the A100 regression suite (`207 passed`). After
+  the helper wait adjustment, focused local memory-runner tests passed (`4
+  passed`); the full local suite still needs a rerun.
+
 ## Current outstanding work
 
 - Combined-bottleneck conditions and independent ground-truth evaluation of
   simultaneous causes.
 - Additional held-out fault categories and models; broader top-k localization
   and online detection-latency assessment; paired instrumentation overhead.
-- Real memory pressure under safe, bounded conditions. The 4 GiB process
-  allocation did not create pressure on this 223 GiB-available guest.
+- Analyze and, if warranted by development telemetry, hold out a bounded
+  cgroup memory-pressure cohort. The earlier 4 GiB allocation did not create
+  pressure on this 223 GiB-available guest; three 6 GiB cgroup attempts did
+  not produce a usable synchronized model-load result.
 - Broader session lengths, queue arrival patterns and serving implementations;
   compile-cache and checkpoint/restore evaluation; stronger per-process CPU
   and GPU/storage telemetry.

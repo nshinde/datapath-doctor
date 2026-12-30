@@ -656,6 +656,8 @@ including its two-block limits and unsuccessful helper attempt, is documented
 in `experiments/research/STORAGE_CONTENTION.md`.
 The process-bounded memory-allocation cohort and separate PSI/cgroup pressure
 criteria are documented in `experiments/research/MEMORY_ALLOCATION.md`.
+The bounded two-client FIFO inference queue cohort and its CUDA-event timing
+boundaries are documented in `experiments/research/INFERENCE_QUEUE.md`.
 
 ## Development
 

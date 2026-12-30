@@ -112,6 +112,9 @@ def main(argv=None):
     parser.add_argument("--model-revision", required=True, help="Exact public repository revision")
     parser.add_argument("--device", choices=["cuda:0"], default="cuda:0")
     parser.add_argument("--dtype", choices=["float16", "bfloat16"], default="float16")
+    parser.add_argument("--instrumentation-mode", choices=["instrumented", "control"],
+                        default="instrumented",
+                        help="control omits phase profiler, system snapshots and CUDA events")
     parser.add_argument("--prompt", default="Datapath diagnostics begin with")
     parser.add_argument("--model-load-start-marker", type=Path,
                         help="Write a synchronization marker immediately before model loading")
@@ -165,7 +168,8 @@ def main(argv=None):
             "parameters": {"device": args.device, "dtype": args.dtype,
                            "prompt_sha256": hashlib.sha256(args.prompt.encode()).hexdigest(),
                            "prompt_characters": len(args.prompt), "warmup_new_tokens": 1,
-                           "measured_new_tokens": 1, "cache_condition": "unknown"},
+                           "measured_new_tokens": 1, "cache_condition": "unknown",
+                           "instrumentation_mode": args.instrumentation_mode},
         },
         "fault_injection": {"enabled": False, "kind": None, "parameters": {},
                             "authorization": "not_applicable", "isolation": "caller_authorized",
@@ -179,7 +183,7 @@ def main(argv=None):
             "First-token timing follows one warmup request and includes tokenization, generation and CUDA completion wait.",
             "Cache residency is unknown; no cache state was changed or independently measured.",
             "Software wall-clock phases are not hardware counters or causal diagnoses.",
-            "Compile, snapshot restore, pageable/pinned controls and instrumentation overhead are not measured.",
+            "Compile, snapshot restore and pageable/pinned controls are not measured by this runner.",
         ],
     }
     write_json(run / "manifest.json", record)
@@ -188,6 +192,7 @@ def main(argv=None):
            "first_token_latency_s": None, "gpu_allocated_peak_bytes": None,
            "cuda_event_durations": [],
            "phase_system_signals": {},
+           "instrumentation_mode": args.instrumentation_mode,
            "model_load_start_marker_written": False,
            "model_load_release_wait_s": None,
            "lifecycle": {"model_ready_elapsed_s": None,
@@ -212,7 +217,18 @@ def main(argv=None):
             software["nvidia_driver"] = "unavailable"
 
         dtype = torch.float16 if args.dtype == "float16" else torch.bfloat16
-        tokenizer = profiler.measure(
+        instrument = args.instrumentation_mode == "instrumented"
+
+        def measure(phase, operation, *, wait_for_completion=None):
+            if instrument:
+                return profiler.measure(phase, operation,
+                                        wait_for_completion=wait_for_completion)
+            result = operation()
+            if wait_for_completion is not None:
+                wait_for_completion()
+            return result
+
+        tokenizer = measure(
             "tokenizer_load",
             lambda: AutoTokenizer.from_pretrained(model_dir, local_files_only=True),
         )
@@ -230,22 +246,23 @@ def main(argv=None):
             raw["model_load_release_wait_s"] = time.perf_counter() - wait_started
             if not release_marker.is_file():
                 raise TimeoutError("model-load release marker was not created before timeout")
-        io_before = proc_io_snapshot()
-        cpu_psi_before = psi_total_snapshot()
-        schedstat_before = process_schedstat_snapshot()
-        cgroup_memory_before = cgroup_memory_snapshot()
-        model = profiler.measure(
+        io_before = proc_io_snapshot() if instrument else None
+        cpu_psi_before = psi_total_snapshot() if instrument else None
+        schedstat_before = process_schedstat_snapshot() if instrument else None
+        cgroup_memory_before = cgroup_memory_snapshot() if instrument else None
+        model_load_started = time.perf_counter()
+        model = measure(
             "model_load",
             lambda: AutoModelForCausalLM.from_pretrained(
                 model_dir, local_files_only=True, torch_dtype=dtype,
                 trust_remote_code=False,
             ),
         )
-        io_after = proc_io_snapshot()
-        cpu_psi_after = psi_total_snapshot()
-        schedstat_after = process_schedstat_snapshot()
-        cgroup_memory_after = cgroup_memory_snapshot()
-        phase_duration = profiler.samples[-1].total_duration_s
+        phase_duration = time.perf_counter() - model_load_started
+        io_after = proc_io_snapshot() if instrument else None
+        cpu_psi_after = psi_total_snapshot() if instrument else None
+        schedstat_after = process_schedstat_snapshot() if instrument else None
+        cgroup_memory_after = cgroup_memory_snapshot() if instrument else None
         model_load_signals = {}
         if io_before is not None and io_after is not None:
             model_load_signals["process_io_delta"] = {
@@ -287,7 +304,7 @@ def main(argv=None):
         if model_load_signals:
             raw["phase_system_signals"]["model_load"] = model_load_signals
         model.eval()
-        profiler.measure("initialize", torch.cuda.init)
+        measure("initialize", torch.cuda.init)
         props = torch.cuda.get_device_properties(0)
         hardware.update(gpu_model=torch.cuda.get_device_name(0),
                         gpu_visible_count=torch.cuda.device_count(),
@@ -295,6 +312,10 @@ def main(argv=None):
         torch.cuda.reset_peak_memory_stats(0)
 
         def cuda_event_window(name, operation):
+            if not instrument:
+                def complete_without_event():
+                    torch.cuda.synchronize(0)
+                return operation, complete_without_event
             start_event = torch.cuda.Event(enable_timing=True)
             end_event = torch.cuda.Event(enable_timing=True)
 
@@ -316,12 +337,12 @@ def main(argv=None):
         transfer_operation, transfer_complete = cuda_event_window(
             "host_to_device", lambda: model.to("cuda:0"),
         )
-        model = profiler.measure(
+        model = measure(
             "host_to_device", transfer_operation,
             wait_for_completion=transfer_complete,
         )
 
-        inputs = profiler.measure("input_prepare", lambda: tokenizer(args.prompt, return_tensors="pt"))
+        inputs = measure("input_prepare", lambda: tokenizer(args.prompt, return_tensors="pt"))
         raw["input_tokens"] = int(inputs["input_ids"].shape[-1])
         device_inputs = {name: tensor.to("cuda:0") for name, tensor in inputs.items()}
 
@@ -331,21 +352,22 @@ def main(argv=None):
                                       use_cache=True, pad_token_id=tokenizer.eos_token_id)
 
         warmup_operation, warmup_complete = cuda_event_window("warmup", generate_one)
-        profiler.measure("warmup", warmup_operation, wait_for_completion=warmup_complete)
+        measure("warmup", warmup_operation, wait_for_completion=warmup_complete)
         raw["lifecycle"]["model_ready_elapsed_s"] = time.perf_counter() - start
         request_start = time.perf_counter()
         raw["lifecycle"]["request_start_elapsed_s"] = request_start - start
-        measured_inputs = profiler.measure(
+        measured_inputs = measure(
             "input_prepare", lambda: tokenizer(args.prompt, return_tensors="pt"),
         )
         raw["input_tokens"] = int(measured_inputs["input_ids"].shape[-1])
         device_inputs = {name: tensor.to("cuda:0") for name, tensor in measured_inputs.items()}
         token_operation, token_complete = cuda_event_window("first_token", generate_one)
-        output = profiler.measure("first_token", token_operation,
-                                  wait_for_completion=token_complete)
+        output = measure("first_token", token_operation,
+                         wait_for_completion=token_complete)
         raw["first_token_latency_s"] = time.perf_counter() - request_start
         raw["output_tokens"] = int(output.shape[-1] - measured_inputs["input_ids"].shape[-1])
-        raw["gpu_allocated_peak_bytes"] = int(torch.cuda.max_memory_allocated(0))
+        if instrument:
+            raw["gpu_allocated_peak_bytes"] = int(torch.cuda.max_memory_allocated(0))
         if raw["output_tokens"] != 1:
             raise RuntimeError("model did not return exactly one generated token")
         raw["model_files"] = model_inventory(model_dir)

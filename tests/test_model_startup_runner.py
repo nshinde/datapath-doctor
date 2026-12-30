@@ -170,3 +170,38 @@ def test_proc_io_and_cpu_psi_parsers(tmp_path):
     psi_path.write_text("some avg10=0.00 avg60=0.00 avg300=0.00 total=789\n"
                         "full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
     assert runner.psi_total_snapshot(psi_path) == 789
+
+
+def test_startup_control_omits_diagnostic_instrumentation(tmp_path, monkeypatch):
+    pytest.importorskip("jsonschema")
+    fake_framework(monkeypatch)
+    calls = {"io": 0, "psi": 0, "sched": 0, "cgroup": 0}
+    monkeypatch.setattr(runner, "proc_io_snapshot",
+                        lambda: calls.__setitem__("io", calls["io"] + 1))
+    monkeypatch.setattr(runner, "psi_total_snapshot",
+                        lambda path=None: calls.__setitem__("psi", calls["psi"] + 1))
+    monkeypatch.setattr(runner, "process_schedstat_snapshot",
+                        lambda: calls.__setitem__("sched", calls["sched"] + 1))
+    monkeypatch.setattr(runner, "cgroup_memory_snapshot",
+                        lambda: calls.__setitem__("cgroup", calls["cgroup"] + 1))
+    model_dir = tmp_path / "model"
+    model_dir.mkdir()
+    (model_dir / "config.json").write_text('{"model_type":"test"}')
+    (model_dir / "weights.safetensors").write_bytes(b"public fixture")
+    monkeypatch.setattr(runner, "git", lambda *args: "a" * 40 if args[0] == "rev-parse" else "")
+    output = tmp_path / "runs"
+    assert runner.main([
+        "--model-dir", str(model_dir), "--model", "public-test-model",
+        "--model-revision", "fixed-test-revision", "--budget-authorization", "unit-test",
+        "--instrumentation-mode", "control", "--output-root", str(output),
+    ]) == 0
+    run, = list(output.iterdir())
+    raw = json.loads((run / "raw.json").read_text())
+    record = json.loads((run / "manifest.json").read_text())
+    assert record["status"] == "completed"
+    assert raw["output_tokens"] == 1
+    assert raw["phases"] == []
+    assert raw["phase_system_signals"] == {}
+    assert raw["cuda_event_durations"] == []
+    assert raw["gpu_allocated_peak_bytes"] is None
+    assert calls == {"io": 0, "psi": 0, "sched": 0, "cgroup": 0}

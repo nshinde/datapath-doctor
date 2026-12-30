@@ -86,6 +86,39 @@ PYTHONPATH=src python -m datapath_doctor.combined_contention_analysis \
   --output /persistent/runs/combined-contention/db99a790a2414d568d7bbf73c953b1bb/analysis.json
 ```
 
+## Held-out combined study proposal
+
+This follow-up is prepared but not authorized or run. It uses five randomized
+blocks of the same five conditions on the current A100. Each block contains
+baseline, storage-only, CPU-only, combined CPU/storage, and recovery. The
+existing development cohort remains frozen. A separate ten-run no-fault
+baseline cohort on the current instance will calibrate model-load time and
+per-process scheduler wait before the held-out labels are opened.
+
+The resource bounds are unchanged from the corrected development cohort:
+
+- 25 fresh Qwen2.5-0.5B startup processes, each capped at 60 seconds.
+- Storage helper only in five storage-only and five combined trials. It reads
+  the dedicated 256 MiB same-ext4 payload twice with paced, aligned 4 MiB
+  `O_DIRECT` requests: 512 MiB per trial and 5 GiB maximum across the cohort.
+- CPU helper only in five CPU-only and five combined trials. It is one nice-10
+  process on target CPU 0, with a finite 35 second cap. The target is pinned
+  to CPUs 0 and 1; the storage helper is pinned to CPU 2.
+- Helpers and targets use separate process groups. The supervisor records
+  their PIDs and terminates only those groups after each trial. The CPU helper
+  has a finite stop, and the storage helper is allowed to finish its fixed
+  transfer before cleanup.
+- Same-filesystem guard, helper process I/O and ext4 sector delta independently
+  verify storage delivery; helper CPU-time delta verifies CPU delivery. No
+  global cache drop, cgroup setting, swap, device setting, or host-wide
+  affinity is changed. Cache state is not inferred from `mincore` advice.
+- Per-trial manifests, raw counters and logs remain on the attached persistent
+  filesystem. Failed and unverified trials remain in the cohort.
+
+The current-instance no-fault baseline work is not fault injection. The 25
+trial held-out cohort still requires explicit user authorization because it
+creates bounded CPU contention and 5 GiB of direct storage reads.
+
 ## Preserved setup-mismatch cohort
 
 The first five-block run `8d4e5483f0e84ca6851f44466fcefeb1` was launched with

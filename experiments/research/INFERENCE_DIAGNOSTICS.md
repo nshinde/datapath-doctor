@@ -95,6 +95,13 @@ localization miss under the available sensor. It is not a held-out metric or
 an estimate of false-negative rate; per-cgroup or per-CPU run-queue evidence
 is a candidate for the next calibration.
 
+For the combined CPU/storage held-out study, a separate no-fault baseline
+runner now collects model-load time, process runnable wait, system CPU PSI,
+and process read counters on ten fresh Qwen startup processes pinned to the
+same two CPUs. It introduces no helper load. This current-instance baseline
+will freeze the phase and scheduler-wait bands before any authorized combined
+fault trial.
+
 The model-weight cache rule requires both a robust high-outlier `model_load`
 phase and a high robust outlier in process `read_bytes` normalized by total
 model-weight bytes. Missing or unsupported process I/O remains missing; zero

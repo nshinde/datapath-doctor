@@ -702,6 +702,10 @@ The paired instrumented/control startup protocol is documented in
 `experiments/research/INSTRUMENTATION_OVERHEAD.md`.
 The per-file local-ext4 model-weight cache protocol and its unknown-state
 rules are documented in `experiments/research/MODEL_CACHE.md`.
+The fixed-affinity no-fault baseline runner is documented in
+`experiments/research/INFERENCE_BASELINE.md`; the bounded combined CPU/storage
+held-out proposal and pending authorization are in
+`experiments/research/COMBINED_CONTENTION.md`.
 Combined CPU and storage helper limits, isolation, cleanup and independent
 delivery checks are documented in `experiments/research/COMBINED_CONTENTION.md`.
 

@@ -2,6 +2,7 @@ from experiments.research.run_combined_contention_cohort import (
     CONDITIONS,
     balanced_order,
     distribution,
+    same_filesystem,
     trial_fault_metadata,
 )
 
@@ -37,3 +38,11 @@ def test_distribution_retains_full_range_and_mad():
     assert distribution([2, 3, 4, 8, 9]) == {
         "count": 5, "median": 4.0, "mad": 2.0, "min": 2.0, "max": 9.0,
     }
+
+
+def test_same_filesystem_guard_accepts_paths_on_one_filesystem(tmp_path):
+    model = tmp_path / "model"
+    payload = tmp_path / "payload"
+    model.mkdir()
+    payload.write_bytes(b"x")
+    assert same_filesystem(model, payload)

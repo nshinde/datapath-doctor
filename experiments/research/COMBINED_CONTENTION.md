@@ -36,13 +36,26 @@ All conditions run on one guest ext4 block device. This does not test virtiofs,
 network storage, or actual host memory pressure. System-wide PSI cannot assign
 CPU pressure to the target. The cohort is for development and rule evaluation;
 reserve held-out blocks and conditions before tuning diagnostic thresholds.
+The runner rejects a payload on a different guest filesystem from the model,
+because virtiofs reads cannot be confirmed using the root ext4 sector counter.
+
+## Preserved setup-mismatch cohort
+
+The first five-block run `8d4e5483f0e84ca6851f44466fcefeb1` was launched with
+the payload under persistent virtiofs. The helper reported its requested
+512 MiB read, and CPU helpers verified, but helper `read_bytes` remained zero
+and root-device sectors did not include the helper reads. Storage-only and
+combined trial manifests therefore have failed status. Keep these results as
+an unsupported-storage-observability setup failure; they are excluded from
+storage-effect and combined-fault statistics. The later same-filesystem guard
+prevents repeating this mistake.
 
 ```bash
 PYTHONPATH=src /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
   experiments/research/run_combined_contention_cohort.py \
   --model-dir /home/ubuntu/inference-research/models/Qwen2.5-0.5B \
   --model-revision 060db6499f32faf8b98477b0a26969ef7d8b9987 \
-  --payload /lambda/nfs/datapath-doctor-research/inference-2026-12-29/repro-inputs/storage-contention/payload.bin \
+  --payload /home/ubuntu/inference-research/repro-inputs/storage-contention/payload.bin \
   --model-python /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
   --target-cpus 0 1 --storage-cpu 2 --repetitions 5 --seed 4481 \
   --budget-authorization "user-authorized bounded combined fault experiment" \

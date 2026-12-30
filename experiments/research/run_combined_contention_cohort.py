@@ -55,6 +55,10 @@ def distribution(values):
             "min": min(values), "max": max(values)}
 
 
+def same_filesystem(first: Path, second: Path) -> bool:
+    return os.stat(first).st_dev == os.stat(second).st_dev
+
+
 def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
 
@@ -271,6 +275,8 @@ def main(argv=None):
         parser.error("model-dir must contain local pinned model configuration")
     if not args.payload.is_file() or args.payload.stat().st_size < 256 * 1024**2:
         parser.error("payload must contain at least 256 MiB")
+    if not same_filesystem(args.model_dir, args.payload):
+        parser.error("model and contention payload must be on the same guest block filesystem")
     if not args.model_python.is_file():
         parser.error("model-python must be an executable file")
     output_root = args.output_root.resolve()

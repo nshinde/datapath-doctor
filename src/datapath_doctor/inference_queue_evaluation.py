@@ -5,6 +5,7 @@ import json
 import math
 import random
 import statistics
+from collections import Counter
 from pathlib import Path
 
 from datapath_doctor.experiment_evidence import sha256_file, validate_record
@@ -43,6 +44,13 @@ def evaluate_requests(development_raw, heldout_raw, *, bootstrap_samples=20000, 
         raise ValueError("development calibration requires five independent baseline blocks")
     if not heldout or any(request["condition"] not in CONDITIONS for request in heldout):
         raise ValueError("held-out requests are missing or contain unknown conditions")
+    heldout_conditions = Counter((request["block"], request["condition"]) for request in heldout)
+    heldout_blocks = {request["block"] for request in heldout}
+    if len(heldout_blocks) < 5 or any(
+        heldout_conditions[(block, condition)] != 2
+        for block in heldout_blocks for condition in CONDITIONS
+    ):
+        raise ValueError("held-out data must contain five balanced blocks with two requests per condition")
     wait_band = RobustBand.fit(request["queue_wait_s"] for request in baseline)
     occupancy_band = RobustBand.fit(request["outstanding_requests_ahead_at_enqueue"] for request in baseline)
     baseline_waits = sorted(request["queue_wait_s"] for request in baseline)
@@ -182,7 +190,9 @@ def _read_validated_run(run_dir: Path):
 def evaluate_runs(development_dir: Path, heldout_dir: Path):
     dev_manifest, development_raw = _read_validated_run(development_dir)
     test_manifest, heldout_raw = _read_validated_run(heldout_dir)
-    if dev_manifest["workload"].get("model_revision") != test_manifest["workload"].get("model_revision"):
+    dev_revision = dev_manifest["workload"].get("model_provenance")
+    test_revision = test_manifest["workload"].get("model_provenance")
+    if not dev_revision or dev_revision != test_revision:
         raise ValueError("development and held-out model revisions differ")
     dev_prompt = dev_manifest["workload"].get("parameters", {}).get("prompt_sha256")
     test_prompt = test_manifest["workload"].get("parameters", {}).get("prompt_sha256")
@@ -191,6 +201,7 @@ def evaluate_runs(development_dir: Path, heldout_dir: Path):
     result = evaluate_requests(development_raw, heldout_raw)
     result["development_run_id"] = dev_manifest["run_id"]
     result["heldout_run_id"] = test_manifest["run_id"]
+    result["model_revision"] = dev_revision
     result["source_commits"] = {"development": dev_manifest["source"]["commit"],
                                 "heldout": test_manifest["source"]["commit"]}
     result["raw_sha256"] = {"development": sha256_file(Path(development_dir) / "raw.json"),

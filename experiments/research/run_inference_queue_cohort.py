@@ -200,7 +200,7 @@ def main(argv=None):
         "fault_injection": {"enabled": True, "kind": "two-client simultaneous application request burst",
                             "parameters": {"clients": 2, "workers": 1, "queue_capacity": 2},
                             "authorization": "user explicitly authorized bounded fault experiments",
-                            "isolation": "one Qwen2.5-0.5B model in one process and one GPU worker; two client threads maximum",
+                            "isolation": "one pinned local Qwen model in one process and one GPU worker; two client threads maximum",
                             "rollback": "trial clients and worker exit; no host, cgroup, CUDA or system settings changed"},
         "artifacts": [],
         "resource_use": {"budget_authorization": args.budget_authorization, "duration_seconds": None,

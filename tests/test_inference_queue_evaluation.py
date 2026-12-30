@@ -56,3 +56,10 @@ def test_queue_evaluation_rejects_unknown_heldout_conditions():
     heldout["trials"][0]["condition"] = "unlabelled"
     with pytest.raises(ValueError, match="unknown conditions"):
         evaluate_requests(_cohort("development"), heldout, bootstrap_samples=20)
+
+
+def test_queue_evaluation_requires_balanced_heldout_blocks():
+    heldout = _cohort("heldout")
+    heldout["trials"][0]["requests"].pop()
+    with pytest.raises(ValueError, match="five balanced blocks"):
+        evaluate_requests(_cohort("development"), heldout, bootstrap_samples=20)

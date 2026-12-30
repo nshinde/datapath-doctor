@@ -14,10 +14,12 @@ import time
 import uuid
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from datapath_doctor.experiment_evidence import sha256_file
 from experiments.research.cache_calibration import file_residency, mount_info
 
-ROOT = Path(__file__).resolve().parents[2]
 RUNNER = Path(__file__).with_name("run_model_startup.py")
 
 

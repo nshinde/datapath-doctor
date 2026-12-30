@@ -186,6 +186,20 @@ and CUDA events confirm delivery or delimit the inference. These are
 development/pilot observations, not held-out diagnostic evaluation. The guest
 did not enter memory pressure during the 4 GiB allocation.
 
+In the corrected five-block combined CPU/storage startup cohort, the storage
+helper delivered 512 MiB in each of ten storage-containing trials and the CPU
+helper independently consumed a median 17.36 s of CPU time in each of ten
+CPU-containing trials. Storage-only model-load differences did not indicate a
+slowdown (paired median -0.0579 s, MAD 0.0236 s, range -0.1743 to -0.0343 s).
+CPU-only and combined paired medians were +0.4801 s and +0.5123 s. The
+combined interaction was +0.1893 s median (MAD 0.0673 s, range -0.4503 to
++0.2925 s), which is too variable for a synergy claim. System-wide CPU PSI
+decreased under the CPU condition; development-calibrated current rules
+returned a CPU symptom for all five CPU-only faults and four of five combined
+faults. This is a documented sensor-localization miss, not held-out accuracy.
+The input to the rule excludes helper CPU time, which serves only as
+independent ground truth.
+
 The comparisons will include phase-timing-only and independent-threshold
 baselines. Planned metrics are precision, recall, F1, false-positive rate,
 top-$k$ localization accuracy, abstention rate, and detection latency.

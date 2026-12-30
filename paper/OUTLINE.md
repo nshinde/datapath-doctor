@@ -29,11 +29,14 @@ experiment with public Qwen2.5-0.5B and Qwen2.5-7B models added 9.617 ms and
 CUDA-event execution remained similar to baseline. Three CogVideoX-2B runs
 completed with generation intervals near 84.85 s, while readiness and transfer
 intervals varied widely under unknown attached-cache conditions. Storage
-contention and a 4 GiB allocation without observed memory pressure did not
-support their corresponding root-cause diagnoses. These results establish
-controlled measurement and one application-queue localization case, not
-general diagnostic accuracy. Held-out evaluation, combined-fault localization
-and paired instrumentation-overhead measurement remain incomplete.
+contention produced no startup slowdown despite verified reads, and a 4 GiB
+allocation created no memory pressure. In combined CPU/storage trials, CPU
+contention increased model-load time but system-wide CPU PSI did not
+corroborate it; the current rule missed all five CPU-only cases and returned
+symptoms on four of five combined cases. These results establish controlled
+measurement and one application-queue localization case, not general
+diagnostic accuracy. Held-out evaluation and paired instrumentation-overhead
+measurement remain incomplete.
 
 ## Draft system design and methodology (verified implementation only)
 

@@ -39,6 +39,53 @@ reserve held-out blocks and conditions before tuning diagnostic thresholds.
 The runner rejects a payload on a different guest filesystem from the model,
 because virtiofs reads cannot be confirmed using the root ext4 sector counter.
 
+## Corrected A100 result
+
+The corrected five-block cohort is
+`db99a790a2414d568d7bbf73c953b1bb`; all 25 model startups completed and all
+10 injected storage helper trials and 10 injected CPU helper trials passed
+their independent delivery checks. Each storage helper read exactly
+536,870,912 bytes and reported the same `read_bytes`; target model-load
+`read_bytes` was 988,098,560 bytes in every condition. The root-device sector
+delta was 2,978,456 sectors in each storage trial. CPU helper time was
+17.36/0.275/16.41–18.68 s median/MAD/range.
+
+Paired model-load differences from baseline across five block medians were:
+
+| Condition | Median difference | MAD | Min–max |
+|---|---:|---:|---:|
+| Storage | -0.0579 s | 0.0236 s | -0.1743 to -0.0343 s |
+| CPU | +0.4801 s | 0.0748 s | +0.2586 to +0.5625 s |
+| Combined | +0.5123 s | 0.0645 s | +0.0780 to +0.6115 s |
+| Recovery | -0.0866 s | 0.0376 s | -0.1242 to +0.0653 s |
+
+Storage delivery produced no model-load slowdown in this cohort. The CPU
+contender slowed model load in all five paired blocks. The combined effect
+was close to the CPU-only effect, but the CPU-by-storage interaction median
+was +0.1893 s (MAD 0.0673 s, range -0.4503 to +0.2925 s); the wide range
+does not support a stable synergy claim.
+
+System-wide CPU PSI did not corroborate CPU helper activity. Its `some`
+fraction median was 0.1693 at baseline, 0.1541 for CPU-only and 0.1510 for
+combined; paired CPU-minus-baseline PSI difference was -0.0152 (MAD 0.0032,
+range -0.0193 to -0.0064). Applying the current CPU rule with the five
+baseline trials as development calibration yielded `symptom` for all five
+CPU-only faults; combined yielded four symptoms and one trial with no
+CPU-model-load finding. This is a concrete localization miss for available
+system-wide PSI, not a held-out false-negative estimate. Per-cgroup or
+per-CPU run-queue evidence remains needed.
+
+The validating `analysis.json` SHA-256 is
+`10bbdd6cd568467e69873dceb7b858c286a6398e8ecffa9b9cf46ec68a4bfb25`.
+The persistent directory contains per-trial manifests, target raw evidence,
+helper counters and logs. Reproduce the analysis with:
+
+```bash
+PYTHONPATH=src python -m datapath_doctor.combined_contention_analysis \
+  /persistent/runs/combined-contention/db99a790a2414d568d7bbf73c953b1bb \
+  --output /persistent/runs/combined-contention/db99a790a2414d568d7bbf73c953b1bb/analysis.json
+```
+
 ## Preserved setup-mismatch cohort
 
 The first five-block run `8d4e5483f0e84ca6851f44466fcefeb1` was launched with

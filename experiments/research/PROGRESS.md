@@ -432,6 +432,34 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   `7e56c1db4a7bf360d61ec1c6aa56581fabb06165076de55ac24a2538153ace02` and
   bundle SHA-256 was
   `4d367b4a9d917aba715edce7ef2c8d50fe5f07001a3842e308ba4d01d4976b44`.
+- The first combined-cohort attempt used a virtiofs payload. Its 25 manifests
+  are preserved; CPU helper delivery verified, but storage-only and combined
+  records failed the independent root-ext4 sector check. No storage effect was
+  inferred. The exact 256 MiB payload was then copied to guest ext4, with the
+  source and destination SHA-256 both
+  `340ef1801b8b674a4f84f65e5536f02c743894899a9d7a9e5af08ed6c428865d`, and a
+  same-filesystem guard was added to the runner.
+- The corrected combined cohort `db99a790a2414d568d7bbf73c953b1bb` completed
+  all 25 balanced trials. Storage delivery was confirmed in 10/10 storage and
+  combined trials, and CPU helper time was confirmed in 10/10 CPU and combined
+  trials. Paired model-load effects (median/MAD/range) were storage
+  -0.0579/0.0236/-0.1743 to -0.0343 s, CPU +0.4801/0.0748/+0.2586 to
+  +0.5625 s, combined +0.5123/0.0645/+0.0780 to +0.6115 s, and recovery
+  -0.0866/0.0376/-0.1242 to +0.0653 s. CPU PSI moved downward under the
+  verified helper, and development-calibrated rules returned symptom on 5/5
+  CPU-only faults and four symptoms plus one no-finding on combined faults.
+  This is an observed localization miss for system-wide PSI, not held-out
+  accuracy. The combined interaction median was +0.1893 s (MAD 0.0673, range
+  -0.4503 to +0.2925), too variable for a synergy claim. Checksummed analysis
+  SHA-256 is `10bbdd6cd568467e69873dceb7b858c286a6398e8ecffa9b9cf46ec68a4bfb25`.
+- Current source regression status after adding the combined runner/analyzer:
+  local `194 passed, 2 skipped`; A100 `196 passed`. Held-out diagnostic metrics,
+  better CPU telemetry, actual memory-pressure delivery and instrumentation
+  overhead remain unmeasured.
+- Final combined-cohort ledger audit validated 345/345 manifests and 940
+  referenced artifact hashes with no errors. Status counts were 328 completed
+  and 17 failed; all 17 failures, including the 10 preserved virtiofs
+  setup-mismatch trials, remain in the persistent run tree.
 
 ## Current outstanding work
 

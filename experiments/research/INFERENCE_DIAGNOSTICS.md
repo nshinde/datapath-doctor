@@ -42,13 +42,13 @@ the existing training diagnosis interface.
 
 ## Limitations and evaluation gate
 
-This is a software design and unit-tested implementation. It has not yet been
-connected to live aligned A100 telemetry, evaluated against fault labels, or
-tested on a held-out set. Current startup baselines provide repeated phase
-timing; the Qwen startup runner now also records task `/proc/self/io` deltas
-and system-wide CPU PSI deltas over model load where those interfaces are
-available. Memory pressure, GPU utilization, request queue and continuous
-per-phase telemetry are not yet wired into the runner. Do not report
+This is a software design and unit-tested implementation. The queue rule has
+been exercised on a controlled A100 workload, but the engine has not been
+evaluated on a held-out set. The Qwen startup runner records task
+`/proc/self/io` deltas and system-wide CPU PSI deltas over model load where
+available; the standalone queue runner records request queue and CUDA-event
+timing. There is no continuous GPU utilization collection or complete
+timestamp-aligned telemetry across all subsystems. Do not report
 precision, recall, F1, false-positive rate, top-k accuracy, detection latency,
 abstention performance, or overhead until approved intervention/recovery
 trials and independent subsystem measurements exist. Do not tune the rule set
@@ -74,6 +74,17 @@ pipeline transfer and runtime setup. CUDA events measure the recorded stream
 interval; they do not independently prove physical link traffic or explain a
 slow transfer. CPU PSI is system-wide and is only an aligned corroborating
 signal; it does not attribute pressure to the model process.
+
+In the five-block combined CPU/storage cohort, independent helper telemetry
+verified 512 MiB direct reads and CPU consumption in every fault/combined
+trial. CPU-only and combined conditions slowed model load, but system-wide
+CPU PSI `some` fraction decreased relative to paired baseline. With the five
+healthy trials used for development calibration, the current CPU rule returned
+symptom/insufficient evidence for all five CPU-only faults; combined faults
+produced four symptoms and one trial without a CPU-model-load finding. This is
+an observed same-cohort localization miss, not held-out accuracy or an
+estimated false-negative rate. Do not feed injected helper CPU time into the
+diagnostic feature set; it is independent ground truth for this experiment.
 
 In the first phase-aligned CPU pilot, an independent helper used about 0.983
 of one CPU while all five fault model-load phases increased relative to their

@@ -465,6 +465,15 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   `1366413fc207459f255d4c46c92f37fd74a4ee9ee5e3167d4dc2b433d9022a60`; the
   complete, verified Git bundle SHA-256 is
   `24f1c8edbb30d3607354957d7e95ba2eb3ea54e29fe7cd9ed6ca6dc351755566`.
+- A separate five-block Qwen2.5-0.5B queue holdout completed 15 trials and 30
+  requests with a new prompt fingerprint and block seed. Its manifest records
+  prompt SHA-256 and character count; the prompt text is not stored. The held-
+  out evaluator is now implemented with development-only baseline calibration,
+  request-level timing and threshold comparators, evidence-engine queue
+  localization, and block-bootstrap uncertainty. Synthetic evaluator tests
+  pass locally (`198 passed, 2 skipped`). Actual held-out diagnostic metrics,
+  A100 regression, and persistent manifest registration are pending; no
+  accuracy result is claimed yet.
 
 ## Current outstanding work
 
@@ -473,7 +482,8 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
 - A frozen development set and held-out healthy/fault/recovery runs; comparison
   against phase-timing-only and independent-threshold baselines; precision,
   recall, F1, false-positive rate, top-k localization, abstention, detection
-  latency and paired instrumentation overhead.
+  latency and paired instrumentation overhead. The queue-only held-out
+  evaluation is now implemented but still needs A100 execution and review.
 - Real memory pressure under safe, bounded conditions. The 4 GiB process
   allocation did not create pressure on this 223 GiB-available guest.
 - Broader session lengths, queue arrival patterns and serving implementations;

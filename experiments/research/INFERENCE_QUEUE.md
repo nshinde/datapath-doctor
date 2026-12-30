@@ -83,3 +83,33 @@ PYTHONPATH=src /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/b
 Do not claim diagnostic accuracy from this workload alone. The arrival schedule
 defines a known application queue condition. It does not independently
 establish hardware saturation or identify a GPU/storage root cause.
+
+## Held-out queue diagnostic evaluation
+
+Queue-rule development uses the 0.5B run above. Held-out evaluation uses a
+separate five-block run at
+`runs/inference-queue-heldout/1d8db231235c47598d33c8a6baf18708/`, with a
+different prompt fingerprint and block seed. The model revision and inference
+protocol remain fixed. The held-out cohort was collected after the queue rule
+and comparison methods were selected. The evaluator calibrates its robust
+queue-wait and occupancy bands only from the ten development baseline requests.
+
+`datapath_doctor.inference_queue_evaluation` compares three request-level
+alerts: the calibrated timing-only phase band, a development-baseline p95 wait
+threshold paired with an independently calibrated occupancy outlier, and the
+cross-layer evidence engine's queue root-cause candidate. Ground truth is an
+observed later request enqueued while an earlier request remains in flight
+during the controlled burst. It is not a claim about the physical GPU being
+the cause. Precision, recall, F1 and false-positive rate are accompanied by
+95% percentile intervals from a block bootstrap that resamples the five
+independent blocks and retains their within-block request dependence. The
+queue-wait value of correctly detected positive requests is reported as an
+observable latency proxy; it is not onset-to-alert time.
+
+This held-out evaluation has only five positive burst-overlap requests, all
+from one model, one A100 guest and one FIFO implementation. Its intervals and
+scope must be shown with any metric. It cannot establish performance for other
+schedulers, workloads, fault categories or hardware. Queue-rule accuracy is
+reported separately from the combined CPU/storage results, which exposed an
+observed CPU localization miss. Paired instrumentation overhead is still
+unmeasured.

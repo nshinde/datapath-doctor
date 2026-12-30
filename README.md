@@ -679,6 +679,12 @@ establish a stable cost. A five-pair 7B extension measured +6.28% readiness
 overhead (block-bootstrap interval -14.90–+12.72%) and +0.69% first-token
 overhead (-3.15–+3.10%). Full diagnostic-engine overhead is still unmeasured;
 see `experiments/research/INSTRUMENTATION_OVERHEAD.md`.
+An exact-context calibration manager now keys profiles by pinned model revision,
+workload signature, host signature, and software signature. It updates only
+from explicitly attested healthy probes, bounds its rolling window, and
+abstains when the matching profile is missing or stale. This API is unit-tested
+but has not yet been evaluated as a held-out adaptive method; details and
+restrictions are in `experiments/research/INFERENCE_DIAGNOSTICS.md`.
 On those 7B telemetry records, post-phase decision computation took 20.22 us
 median for the evidence engine (per-trial bootstrap 95% interval 19.87–24.83 us),
 compared with 0.59 us for phase timing. This does not measure onset-to-alert

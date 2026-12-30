@@ -197,3 +197,32 @@ The engine's ten per-trial medians had a block-bootstrap 95% interval of
 fault-onset-to-alert latency, collection, serialization and serving integration
 remain unmeasured. The result does not convert offline evaluation into a live
 latency claim.
+
+## Exact-context rolling healthy calibration
+
+`datapath_doctor.inference_calibration.WorkloadCalibrationBank` adds a
+workload-aware profile manager without changing the training APIs or the
+existing `diagnose` entry point. A profile key hashes the model ID and pinned
+revision, dtype, workload kind and signature, host signature, and software
+signature. It uses no cross-context fallback: a changed model, prompt/batch
+shape signature, GPU/NUMA signature, driver, or runtime needs a separately
+attested healthy calibration set. This intentionally trades coverage for
+avoiding unsupported transport assumptions.
+
+Only `VerifiedHealthyProbe` records can update a profile. The caller must
+provide an independent healthy-probe evidence source and reference; diagnostic
+predictions and fault labels are not inputs to this API. Within each exact
+context, probe sequence numbers and timestamps must increase, duplicate IDs
+are rejected, and observations are never backdated. The profile is withheld
+until at least five probes yield a band and is refit over a bounded rolling
+window using the same generic median/MAD estimator. A configurable age limit
+causes diagnosis to abstain when a profile is missing, stale, or timestamped
+in the future. Runtime diagnosis does not update calibration.
+
+This is an implementation and unit-test result, not experimental evidence
+that adaptive profiles improve localization. Calibration acquisition cost,
+healthy-attestation quality, context-cardinality behavior, drift response,
+and predictive performance must be evaluated on a new development cohort and
+a separate held-out cohort before publication claims. The evaluator must
+freeze context construction, update cadence, and health attestation rules
+before opening held-out fault labels.

@@ -4,6 +4,32 @@ Last updated: 2026-12-29 UTC. Active branch: `research/inference-diagnostics`.
 No allocation extension, additional provisioning, merge, or paper submission
 has been performed.
 
+## 2026-12-30 checkpoint
+
+- Added `datapath_doctor.inference_calibration.WorkloadCalibrationBank` with
+  exact workload/host/software context keys, healthy-probe-only updates,
+  chronological and duplicate checks, a bounded rolling window, profile age
+  expiry, generic median/MAD fitting, and explicit abstention when no fresh
+  matching profile exists. Existing training diagnostic APIs are unchanged.
+- Added five calibration unit tests and documented the API and evaluation
+  limits in `INFERENCE_DIAGNOSTICS.md`. Full local suite: 240 passed, 2
+  skipped (optional torch-dependent tests); no A100 test was possible during
+  this checkpoint.
+- This feature has not been evaluated on held-out GPU trials. The interface
+  relies on an independent caller's healthy-probe attestation, does not
+  establish that attestation's quality, and deliberately refuses cross-model,
+  host, runtime, or workload-shape transfer. Calibration collection cost and
+  full-system overhead remain open measurements.
+- A fresh SSH attempt to the existing A100 failed host-key verification. The
+  host previously reported ED25519 fingerprint
+  `SHA256:a07eeHK/bDA8XL8QFYISBBMF6F0B+6M5kR4h6JQggq8`; it now reports
+  `SHA256:NLF5kvDaq0xOBgemmjjA19D8Xjg15HGM0RkrTf3AdSk`. No SSH trust setting
+  was changed and no remote command was run. GPU experiments, process-state
+  verification, and the A100 regression suite are blocked pending independent
+  fingerprint verification.
+- Manuscript compilation is pending installation of Tectonic on the local
+  workstation. No new GPU allocation or experiment time was consumed.
+
 ## Completed
 
 - Audited the branch, charter, restart record, existing runner, comparator,

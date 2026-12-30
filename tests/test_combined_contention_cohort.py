@@ -5,6 +5,7 @@ from experiments.research.run_combined_contention_cohort import (
     same_filesystem,
     trial_fault_metadata,
 )
+from datapath_doctor.combined_contention_analysis import paired_effects
 
 
 def test_balanced_order_contains_all_five_conditions_per_block():
@@ -46,3 +47,20 @@ def test_same_filesystem_guard_accepts_paths_on_one_filesystem(tmp_path):
     model.mkdir()
     payload.write_bytes(b"x")
     assert same_filesystem(model, payload)
+
+
+def test_paired_effects_calculates_additive_interaction():
+    blocks = {
+        1: {"baseline": 4.0, "storage": 4.1, "cpu": 4.5, "combined": 4.7, "recovery": 4.0},
+        2: {"baseline": 4.1, "storage": 4.2, "cpu": 4.6, "combined": 4.8, "recovery": 4.1},
+    }
+    effects = paired_effects(blocks)
+    assert effects["cpu_minus_baseline"]["values"] == [0.5, 0.5]
+    assert [round(value, 8) for value in effects["combined_interaction"]["values"]] == [0.1, 0.1]
+    del blocks[2]["storage"]
+    try:
+        paired_effects(blocks)
+    except ValueError as error:
+        assert "five conditions" in str(error)
+    else:
+        raise AssertionError("incomplete blocks should be rejected")

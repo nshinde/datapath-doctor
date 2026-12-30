@@ -1,0 +1,134 @@
+"""Validate and analyze balanced CPU/storage and combined startup trials."""
+from __future__ import annotations
+
+import hashlib
+import json
+import statistics
+from pathlib import Path
+
+from datapath_doctor.experiment_evidence import sha256_file, validate_record
+
+CONDITIONS = ("baseline", "storage", "cpu", "combined", "recovery")
+
+
+def distribution(values):
+    values = [float(value) for value in values]
+    if not values:
+        return {"count": 0, "median": None, "mad": None, "min": None, "max": None}
+    median = statistics.median(values)
+    return {"count": len(values), "median": median,
+            "mad": statistics.median(abs(value - median) for value in values),
+            "min": min(values), "max": max(values)}
+
+
+def paired_effects(block_values):
+    """Return condition effects and the 2x2 CPU/storage interaction by block."""
+    blocks = sorted(block_values)
+    expected = set(CONDITIONS)
+    if not blocks or any(set(block_values[block]) != expected for block in blocks):
+        raise ValueError("paired effects require all five conditions in every block")
+    effects = {
+        condition + "_minus_baseline": [block_values[block][condition] - block_values[block]["baseline"]
+                                         for block in blocks]
+        for condition in ("storage", "cpu", "combined", "recovery")
+    }
+    effects["combined_interaction"] = [
+        block_values[block]["combined"] - block_values[block]["cpu"]
+        - block_values[block]["storage"] + block_values[block]["baseline"]
+        for block in blocks
+    ]
+    return {name: {"values": values, **distribution(values)} for name, values in effects.items()}
+
+
+def analyze_cohort(cohort_dir: Path):
+    cohort_dir = Path(cohort_dir)
+    summary_path = cohort_dir / "cohort-summary.json"
+    summary_digest_path = cohort_dir / "cohort-summary.sha256"
+    expected_digest = summary_digest_path.read_text(encoding="utf-8").split()[0]
+    if sha256_file(summary_path) != expected_digest:
+        raise ValueError("cohort summary checksum mismatch")
+    source_root = Path(__file__).resolve().parents[2]
+    schema_path = source_root / "experiments/research/experiment-record.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    manifests = sorted(cohort_dir.glob("*/manifest.json"))
+    if len(manifests) != 25:
+        raise ValueError("expected five balanced blocks and 25 trial manifests")
+    records = []
+    for manifest_path in manifests:
+        record = json.loads(manifest_path.read_text(encoding="utf-8"))
+        validate_record(record, schema, manifest_path.parent)
+        raw = json.loads((manifest_path.parent / "raw.json").read_text(encoding="utf-8"))
+        records.append((record, raw, manifest_path))
+    block_values = {}
+    seen = set()
+    for record, raw, path in records:
+        block = raw["balanced_block"]
+        condition = raw["condition"]
+        key = (block, condition)
+        if key in seen or condition not in CONDITIONS:
+            raise ValueError("duplicate or unexpected condition in balanced block")
+        seen.add(key)
+        if record["status"] != "completed" or raw["target_status"] != "completed":
+            raise ValueError(f"trial did not complete: {path.parent}")
+        has_storage = condition in ("storage", "combined")
+        has_cpu = condition in ("cpu", "combined")
+        if raw["storage_helper"]["verified"] != has_storage:
+            raise ValueError(f"storage helper delivery mismatch: {path.parent}")
+        if raw["cpu_helper"]["verified"] != has_cpu:
+            raise ValueError(f"CPU helper delivery mismatch: {path.parent}")
+        block_values.setdefault(block, {})[condition] = raw["target_model_load_s"]
+    if set(block_values) != {1, 2, 3, 4, 5} or len(seen) != 25:
+        raise ValueError("cohort is not five complete balanced blocks")
+    effects = paired_effects(block_values)
+    condition_summary = {
+        condition: distribution(raw["target_model_load_s"] for record, raw, _ in records
+                                if raw["condition"] == condition)
+        for condition in CONDITIONS
+    }
+    verified_counts = {
+        "storage": sum(raw["storage_helper"]["verified"] for _, raw, _ in records),
+        "cpu": sum(raw["cpu_helper"]["verified"] for _, raw, _ in records),
+    }
+    if verified_counts != {"storage": 10, "cpu": 10}:
+        raise ValueError("expected independent delivery confirmation in all injected trials")
+    return {
+        "cohort_id": json.loads(summary_path.read_text(encoding="utf-8"))["cohort_id"],
+        "source_commits": sorted({record["source"]["commit"] for record, _, _ in records}),
+        "block_count": 5, "trial_count": len(records), "condition_distributions": condition_summary,
+        "paired_block_effects": effects,
+        "delivery_validation": {"storage_confirmed_trials": verified_counts["storage"],
+                                "cpu_confirmed_trials": verified_counts["cpu"],
+                                "all_target_runs_completed": True,
+                                "balanced_conditions": True},
+        "source_summary_sha256": expected_digest,
+        "trial_manifest_sha256": {path.parent.name: sha256_file(path) for _, _, path in records},
+        "statistics": "five paired block differences; median, MAD, full range and individual differences; descriptive only",
+        "limitations": [
+            "One A100 guest and one Qwen2.5-0.5B startup workload; development cohort only.",
+            "The storage helper reads the guest root ext4 device, not the attached virtiofs path.",
+            "CPU helper delivery is verified, but system-wide CPU PSI cannot attribute pressure to the model process.",
+            "No held-out diagnostic comparison or calibrated accuracy estimate is produced.",
+        ],
+    }
+
+
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cohort_dir", type=Path)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args(argv)
+    analysis = analyze_cohort(args.cohort_dir)
+    encoded = json.dumps(analysis, indent=2, allow_nan=False) + "\n"
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(encoded, encoding="utf-8")
+        digest = hashlib.sha256(args.output.read_bytes()).hexdigest()
+        args.output.with_suffix(".sha256").write_text(f"{digest}  {args.output.name}\n", encoding="utf-8")
+        print(f"Analysis: {args.output}\nSHA-256: {digest}")
+    else:
+        print(encoded, end="")
+
+
+if __name__ == "__main__":
+    main()

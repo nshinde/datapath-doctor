@@ -263,15 +263,15 @@ has been performed.
 
 ## Next steps
 
-1. Finish remaining bounded fault classes only within an approved allocation
-   and after presenting resource limits, isolation, cleanup and independent
-   ground truth for each potentially disruptive injection.
-2. Separate development and held-out cohorts, then calculate localization
-   metrics against verified injected labels. Compare timing-only and
-   independent-threshold baselines and paired instrumentation overhead.
-3. Extend session queueing and readiness measurements and repeat CogVideoX-2B
-   trials if allocation remains. Investigate compile/snapshot after core
-   diagnostic evaluation.
+The primary bounded fault families now have completed cohorts: local storage
+contention and application read delay, CPU contention, 0.5B/7B memory pressure,
+pageable/pinned H2D, host-side delay, inference queueing, and combined CPU plus
+storage. CogVideoX-2B has repeated generation trials; compile-cache runs cover
+both Qwen sizes. All code regression tests pass on the A100. Remaining work is
+broader independent validation, online serving generalization, full engine
+cost/detection-latency measurement, and paper review. Guest-side attached
+virtiofs cache/request attribution, multi-NUMA experiments, and CUDA
+checkpoint/restore remain unsupported or unavailable on this instance.
 
 ## Continued bounded fault experiments
 
@@ -679,7 +679,7 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   `af792019a787d056e853c7e6a44042fc1db1829140141b4b2873e9ea5c0d806f`.
   GPU was idle at 0% utilization and 0 MiB after completion.
 
-## Current outstanding work
+## Selected validated inference results
 
 - Added a baseline-calibrated model-weight cache candidate rule and an offline
   evaluator comparing phase-timing-only, independent normalized `read_bytes`,
@@ -955,4 +955,6 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   paired analysis `1cb51d253675ebaf507e8741b9ec3ac4ae10e41415b0ae0081fcb885f8f9650e`.
 - After the analysis-tool change, local regression passed 233 tests with 2
   skipped; the latest A100 suite passed 235 tests with system plugin autoload
-  disabled. GPU is idle at 0% and 0 MiB with no remaining experiment worker.
+  disabled. The two local skips are optional torch-dependent tests; both ran
+  and passed on the A100. GPU is idle at 0% and 0 MiB with no remaining
+  experiment worker.

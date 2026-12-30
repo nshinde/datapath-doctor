@@ -35,12 +35,13 @@ contention increased model-load time but system-wide CPU PSI did not
 corroborate it; the current rule missed all five CPU-only cases and returned
 symptoms on four of five combined cases. These results establish controlled
 measurement and one application-queue localization case, not general
-  diagnostic accuracy. In one five-positive held-out queue cohort, the
-  evidence engine and independent threshold comparator each detected all five
-  positives without a false positive; timing-only made one false positive.
-  The threshold baseline matched the evidence engine, and five positives are
-  too few to claim useful generalization. Paired instrumentation-overhead
-  measurement remains incomplete.
+  diagnostic accuracy. In separate five-positive held-out queue cohorts for
+  Qwen2.5-0.5B and Qwen2.5-7B, the evidence engine and independent threshold
+  comparator detected all positives without false positives; timing-only made
+  one false positive on 0.5B and none on 7B. Threshold performance matched the
+  evidence engine, and these small cohorts do not establish incremental value
+  or broad generalization. Paired instrumentation-overhead measurement remains
+  incomplete.
 
 ## Draft system design and methodology (verified implementation only)
 

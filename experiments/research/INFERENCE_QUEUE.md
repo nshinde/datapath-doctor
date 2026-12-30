@@ -128,3 +128,24 @@ threshold baseline matches the evidence engine on this narrow task; it does
 not establish incremental diagnostic value. Evaluation JSON SHA-256 is
 `feeb9151d83b27c8e72f9b81fa0a315068fa43a9d293f7a587dc97cdde6408fc`; its
 manifest and every referenced artifact validate.
+
+The evaluator was then repeated on Qwen2.5-7B, calibrated from its separate
+five-block 7B development run `18e2ea71db6347deaa350e49a6ef6672`. The held-out
+cohort `f42afcdfeb454b32b6a9bec6b6538f76` used a distinct prompt fingerprint
+and seed, completed 15 trials and 30 requests, and verified one burst overlap
+in each block. Paired burst-minus-baseline queue wait was +12.112 ms median
+(MAD 0.275 ms, range +11.810–+14.523 ms); paired CUDA-event execution
+difference was +0.113 ms (MAD 0.233 ms, range -0.232–+2.604 ms). Recovery
+queue wait returned near baseline (paired median -0.006 ms, MAD 0.010 ms,
+range -0.016–+0.011 ms). Timing-only, independent threshold and evidence
+engine each produced 5 TP, 0 FP, 25 TN and 0 FN, with no positive-case engine
+abstention and top-1 queue localization 5/5. Their bootstrap intervals are
+again degenerate because all five blocks agree. This is a second narrow
+workload-specific result, not evidence that the evidence engine adds value
+over the simple threshold or generalizes across serving systems. Raw,
+evaluation, and paired-analysis SHA-256 values are respectively
+`28c3c8d30ba9eb3dac1b7b249281e90ed349792003e66680d7d84a0a01c5a19e`,
+`a171d9b36bcbe2ee7e7ae69e524df216294d234491291d86e212d8d9003765a1`, and
+`59e8fd5a5ac0779826614e72be43ea03b6938e307377a41dafaee33488615bb1`.
+All three analysis/raw artifacts are registered and validated in the run
+manifest.

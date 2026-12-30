@@ -30,12 +30,12 @@ generations completed. Two-client bursts added 9.617 ms and 11.853 ms median
 paired queue wait for the 0.5B and 7B models, respectively, while CUDA-event
 execution remained similar to baseline. These observations support one
 application-level localization result, not general diagnostic accuracy. In a
-separate five-positive held-out queue cohort, both the evidence engine and an
-independent threshold baseline detected all positives without false alarms;
-timing-only produced one false positive. The threshold baseline matched the
-engine, and the small, single-workload holdout does not establish general
-diagnostic value. Paired instrumentation-overhead measurement remains
-incomplete.
+separate five-positive held-out queue cohorts for 0.5B and 7B, the evidence
+engine and an independent threshold baseline detected all positives without
+false alarms; timing-only produced one false positive on 0.5B and none on 7B.
+The threshold baseline matched the engine, and these small, single-scheduler
+cohorts do not establish incremental or general diagnostic value. Paired
+instrumentation-overhead measurement remains incomplete.
 \end{abstract}
 
 \section{Introduction}
@@ -221,6 +221,15 @@ matches the engine on this narrow queue task, and the five positives provide
 weak uncertainty information. This result is not an overall diagnostic
 accuracy estimate. Additional held-out fault categories and paired
 instrumented/uninstrumented runs are still needed.
+
+The 7B holdout uses its own pinned 7B development baseline and a distinct
+prompt fingerprint and seed. Paired burst-minus-baseline queue wait was
++12.112 ms median (MAD 0.275 ms, range +11.810--+14.523 ms), while the
+CUDA-event difference was +0.113 ms (MAD 0.233 ms, range -0.232--+2.604 ms).
+Recovery queue wait was near baseline. Timing-only, threshold and evidence
+engine each scored 5 TP, 0 FP, 25 TN and 0 FN. The independent threshold again
+matches the engine. This replication at a second model size remains a single
+GPU guest and single-worker FIFO experiment, with only five positive blocks.
 
 \section{Limitations}
 The inference rules have one narrow held-out queue evaluation, but no

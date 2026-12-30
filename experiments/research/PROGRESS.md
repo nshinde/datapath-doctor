@@ -489,6 +489,19 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   held-out manifest; SHA-256 is
   `feeb9151d83b27c8e72f9b81fa0a315068fa43a9d293f7a587dc97cdde6408fc`.
   Scope remains one model, one GPU guest, one FIFO worker and five positives.
+- Extended the held-out queue evaluation to Qwen2.5-7B using the pinned 7B
+  development cohort and a distinct prompt fingerprint/seed. The five-block
+  holdout completed all 15 trials and 30 requests, with one verified burst
+  overlap per block. Paired burst-minus-baseline queue wait was +12.112 ms
+  median (MAD 0.275 ms, range +11.810–+14.523 ms); paired CUDA-event
+  difference was +0.113 ms (MAD 0.233 ms, range -0.232–+2.604 ms). Recovery
+  paired queue wait was -0.006 ms (MAD 0.010 ms, range -0.016–+0.011 ms).
+  Timing-only, independent threshold and evidence engine each scored 5 TP,
+  0 FP, 25 TN, 0 FN; intervals were degenerate across five blocks. This
+  replicates the controlled queue pattern at another model size but does not
+  show incremental engine value or broader serving generalization. Raw,
+  evaluation and paired-analysis SHA-256 values are recorded in
+  `INFERENCE_QUEUE.md`; the manifest validates all 18 artifacts.
 
 ## Current outstanding work
 

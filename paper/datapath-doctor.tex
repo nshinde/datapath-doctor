@@ -33,9 +33,13 @@ application-level localization result, not general diagnostic accuracy. In a
 separate five-positive held-out queue cohorts for 0.5B and 7B, the evidence
 engine and an independent threshold baseline detected all positives without
 false alarms; timing-only produced one false positive on 0.5B and none on 7B.
-The threshold baseline matched the engine, and these small, single-scheduler
-cohorts do not establish incremental or general diagnostic value. Paired
-instrumentation-overhead measurement remains incomplete.
+The threshold baseline matched the engine on queueing. In a separate held-out
+CPU contention cohort, per-process scheduler wait let the evidence engine
+detect all five injected faults with no root-cause false positives among ten
+baseline/recovery trials; timing-only had two false positives and a dual-
+threshold baseline had one. Development localization was four of five, and the
+small held-out set remains preliminary. Paired instrumentation-overhead
+measurement remains incomplete.
 \end{abstract}
 
 \section{Introduction}
@@ -118,9 +122,12 @@ contributing factor. An elevated phase with unavailable subsystem signals
 causes abstention. Slow model-load, warmup, first-token, or video-generation
 phases without localization remain lifecycle symptoms. The queue rule accepts
 timestamp-reconstructed outstanding requests as independent occupancy
-evidence. It has been exercised against a controlled application-queue
-condition; other subsystem rules and overall diagnostic accuracy remain
-unevaluated against held-out fault labels.
+evidence. The CPU model-load rule accepts either aligned system CPU PSI or the
+normalized sum of per-thread \texttt{/proc/self/task/*/schedstat} runnable-wait
+deltas as corroboration. This sum can exceed one because wait across multiple
+threads is aggregated; it is not a utilization fraction. Threads created
+during a phase change the observed task set. This signal is calibrated on
+healthy development trials and evaluated on a separate CPU cohort.
 
 \subsection{Experiment provenance}
 Each run is written to a unique artifact directory with a JSON manifest and
@@ -231,9 +238,30 @@ engine each scored 5 TP, 0 FP, 25 TN and 0 FN. The independent threshold again
 matches the engine. This replication at a second model size remains a single
 GPU guest and single-worker FIFO experiment, with only five positive blocks.
 
+For CPU localization, development and held-out Qwen2.5-0.5B cohorts each used
+five balanced baseline/fault/recovery blocks with two-CPU target affinity and
+the same pinned model revision. The held-out cohort used a distinct prompt
+fingerprint and randomized seed. A one-thread nice-10 CPU helper consumed a
+median 0.982 of one CPU, independently verifying treatment delivery. Paired
+fault-minus-baseline model-load time was +0.371 s median (MAD 0.080 s, range
++0.176--+0.450 s); normalized scheduler-wait difference was +1.361 (MAD
+0.285, range +0.696--+1.646). Across five verified faults and ten
+baseline/recovery trials, timing-only scored 5 TP, 2 FP, 8 TN and 0 FN; a p95
+threshold on both phase time and scheduler wait scored 5 TP, 1 FP, 9 TN and 0
+FN; the evidence engine scored 5 TP, 0 FP, 10 TN and 0 FN. Precision was
+0.714, 0.833 and 1.0, respectively; recall was 1.0 for all, F1 was 0.833,
+0.909 and 1.0, and FPR was 0.20, 0.10 and 0. The engine localized all five
+faults at top-1 with no positive abstention. Its five-block bootstrap interval
+is degenerate and is not strong uncertainty evidence. The development cohort
+localized four of five CPU faults, and system-wide CPU PSI did not corroborate
+the injected contention. The held-out result supports the per-process signal
+for this CPU treatment only; it does not establish broader diagnostic
+accuracy. Online detection latency and instrumentation overhead remain
+unmeasured.
+
 \section{Limitations}
-The inference rules have one narrow held-out queue evaluation, but no
-cross-layer held-out accuracy evaluation across fault categories. Current runs
+The inference rules have narrow held-out queue and CPU evaluations, but no
+cross-layer held-out accuracy evaluation across many fault categories. Current runs
 do not include aligned time-series telemetry
 for every storage, CPU, memory, CUDA, GPU utilization, and lifecycle signal.
 Guest-side virtiofs observability does
@@ -241,6 +269,8 @@ not reveal host cache state or physical request latency. One guest-visible
 NUMA node limits NUMA-placement claims. Three fixed-seed video runs do not
 characterize prompt, seed, model, or host diversity. CUDA-event intervals do not establish physical link
 traffic, and no snapshot/restore or compile-cache evaluation is reported.
+The 7B CPU startup attempt exceeded its fixed 30-second cap under two-CPU
+affinity before producing phase data; this failure is preserved and excluded.
 
 \section{Reproducibility and Research Status}
 The source branch, runner commands, environment manifest, raw measurements,

@@ -32,16 +32,20 @@ intervals varied widely under unknown attached-cache conditions. Storage
 contention produced no startup slowdown despite verified reads, and a 4 GiB
 allocation created no memory pressure. In combined CPU/storage trials, CPU
 contention increased model-load time but system-wide CPU PSI did not
-corroborate it; the current rule missed all five CPU-only cases and returned
+corroborate it; the PSI-only rule missed all five CPU-only cases and returned
 symptoms on four of five combined cases. These results establish controlled
 measurement and one application-queue localization case, not general
   diagnostic accuracy. In separate five-positive held-out queue cohorts for
   Qwen2.5-0.5B and Qwen2.5-7B, the evidence engine and independent threshold
   comparator detected all positives without false positives; timing-only made
   one false positive on 0.5B and none on 7B. Threshold performance matched the
-  evidence engine, and these small cohorts do not establish incremental value
-  or broad generalization. Paired instrumentation-overhead measurement remains
-  incomplete.
+  evidence engine. In a separate held-out CPU cohort, per-process scheduler
+  wait let the evidence engine detect all five injected faults with no
+  root-cause false positives among ten baseline/recovery trials; timing-only
+  made two false positives and an independent dual-threshold baseline made
+  one. Development localization was four of five. These small cohorts do not
+  establish broad generalization. Paired instrumentation-overhead measurement
+  remains incomplete.
 
 ## Draft system design and methodology (verified implementation only)
 

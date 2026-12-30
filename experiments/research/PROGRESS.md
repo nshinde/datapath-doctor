@@ -502,14 +502,37 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   show incremental engine value or broader serving generalization. Raw,
   evaluation and paired-analysis SHA-256 values are recorded in
   `INFERENCE_QUEUE.md`; the manifest validates all 18 artifacts.
+- Added Linux per-thread scheduler-wait snapshots around model load, with
+  explicit semantics for the summed runqueue-wait signal, and added it as an
+  alternative CPU corroborator. The Qwen2.5-0.5B development cohort
+  `ebf2830c43264b29b9200e41b82ef031` completed 15/15 trials; model-load paired
+  fault-minus-baseline median/MAD/range was +0.372/0.048/+0.231–+0.535 s.
+  Development-only engine output was a CPU root-cause candidate on 4/5 faults
+  and a symptom on one; system CPU PSI again did not rise.
+- Separate held-out 0.5B cohort `9ba4fff1d7c14583aa728b33cc3e07c3` completed
+  all 15 randomized trials with a distinct prompt fingerprint and seed. Paired
+  fault-minus-baseline model-load time was +0.371/0.080/+0.176–+0.450 s;
+  normalized process scheduler-wait difference was +1.361/0.285/+0.696–+1.646.
+  On five verified CPU faults and ten baseline/recovery controls, timing-only
+  scored 5 TP/2 FP/8 TN/0 FN; independent dual p95 thresholds scored
+  5/1/9/0; the evidence engine scored 5/0/10/0. Engine precision, recall, F1,
+  and top-1 localization were 1.0; FPR and positive abstention were 0. The
+  five-block bootstrap is degenerate for the perfect engine result and does
+  not establish general accuracy. Evaluation SHA-256 is
+  `d2ca801a3673a6b82b2f7081ea5b26c8650d1d29359aa5d8cf26bb12ded26cb4`.
+- The Qwen2.5-7B CPU cohort attempt is preserved as a failure: its first
+  recovery startup exceeded the 30-second target cap under two-CPU affinity
+  before phase data was written. It is excluded from effects and accuracy.
+  Local regression was `203 passed, 2 skipped`; A100 regression was `205
+  passed` before the latest report-only evaluator change. Re-run both suites at
+  final validation.
 
 ## Current outstanding work
 
 - Combined-bottleneck conditions and independent ground-truth evaluation of
   simultaneous causes.
-- Held-out general diagnostic evaluation beyond the queue-only condition,
-  including additional fault categories and models; broader top-k localization
-  and detection-latency assessment; paired instrumentation overhead.
+- Additional held-out fault categories and models; broader top-k localization
+  and online detection-latency assessment; paired instrumentation overhead.
 - Real memory pressure under safe, bounded conditions. The 4 GiB process
   allocation did not create pressure on this 223 GiB-available guest.
 - Broader session lengths, queue arrival patterns and serving implementations;

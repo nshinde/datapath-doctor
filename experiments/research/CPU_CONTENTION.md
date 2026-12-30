@@ -104,3 +104,66 @@ cohort-progress record that is updated after each completed trial. Preserve
 failed and timed-out runs. Verify all five blocks completed, every fault trial
 has helper CPU-time evidence, and recovery is consistent with baseline before
 interpreting the condition effect.
+
+## Per-process scheduler wait and held-out evaluation
+
+`run_model_startup.py` now snapshots `/proc/self/task/*/schedstat` before and
+after `model_load`. It sums each observed thread's scheduler wait counter and
+reports the delta in seconds divided by phase wall time. The normalized sum
+can exceed one because multiple runnable threads contribute; it is not CPU
+utilization. Threads created during model load can change the observed task
+set. PSI remains a separate, system-wide signal. The diagnostic CPU rule
+accepts either elevated aligned CPU PSI or elevated per-process runnable wait
+as corroboration for an elevated model-load phase. Injected helper CPU time is
+independent ground truth and is not an engine input.
+
+The scheduler signal was developed on 0.5B cohort
+`ebf2830c43264b29b9200e41b82ef031` (seed 47114) and evaluated on a separate
+cohort `9ba4fff1d7c14583aa728b33cc3e07c3` (seed 47115) with a distinct prompt
+fingerprint. Both completed 15 trials across five balanced blocks, on the same
+pinned model revision and two-CPU target affinity.
+
+In development, paired fault-minus-baseline model-load time was +0.372 s
+median (MAD 0.048 s, range +0.231–+0.535 s). The engine returned a CPU
+root-cause candidate in four of five fault trials and a symptom in one; system
+CPU PSI did not rise. This is rule-development evidence only.
+
+On held-out trials, model-load time was 4.130/0.028/4.063–4.219 s baseline,
+4.501/0.040/4.316–4.541 s under contention, and 4.163/0.045/4.078–4.239 s in
+recovery (median/MAD/range). Paired fault-minus-baseline model-load difference
+was +0.371 s (MAD 0.080 s, range +0.176–+0.450 s). Normalized scheduler-wait
+medians were 2.121 baseline, 2.970 fault, and 1.685 recovery. Paired
+fault-minus-baseline scheduler-wait difference was +1.361 (MAD 0.285, range
++0.696–+1.646). Fault helpers independently used median 0.982 of one CPU
+(range 0.973–0.989).
+
+Held-out classification used five verified CPU faults and ten baseline or
+recovery trials. Timing-only gave 5 TP, 2 FP, 8 TN, 0 FN (precision 0.714,
+recall 1.0, F1 0.833, FPR 0.20). A development p95 threshold on both
+model-load time and scheduler wait gave 5 TP, 1 FP, 9 TN, 0 FN (precision
+0.833, recall 1.0, F1 0.909, FPR 0.10). The evidence engine gave 5 TP, 0 FP,
+10 TN, 0 FN (precision, recall, F1 and top-1 CPU localization 1.0; FPR and
+positive abstention 0). The five-block bootstrap intervals for the two
+perfect methods are degenerate because all resamples preserve their observed
+classifications; they are weak uncertainty evidence. One baseline and one
+recovery trial received a symptom finding, but neither was labeled a CPU root
+cause. This is evidence that per-process scheduler wait improved localization
+on this treatment. It remains one model, one A100, five positive blocks, and
+one CPU injection method; it is not a general accuracy claim. Online detection
+latency and paired instrumentation overhead remain unmeasured.
+
+The separate Qwen2.5-7B CPU cohort attempt is preserved. Its first recovery
+trial exceeded the 30-second target cap under two-CPU affinity before emitting
+phase data; the GPU was idle after cleanup. It is excluded from effect and
+diagnostic metrics and documents a workload-specific runner timeout. Failed
+cohort ID: `fb503faf1b8f44b588e99579bfa5a93d`.
+
+Persistent artifact SHA-256 values: development cohort summary
+`dee173fe23fc4794e5b1fa199a2a1b48fd4e818fd9908ca37614731fd9c3d103`,
+development `cpu-analysis.json`
+`6fe92d517d23e5b76d5b5d35b4862f12055d152b0f28205870b33c8d8874e78c`, held-out
+cohort summary `fd674e50d6e15d849db61adf64c5a29ae448b006b5f4da06a366393aaf1a1456`,
+and held-out `cpu-evaluation.json`
+`d2ca801a3673a6b82b2f7081ea5b26c8650d1d29359aa5d8cf26bb12ded26cb4`.
+Each trial manifest validates its referenced artifacts; the evaluator records
+both cohort summary hashes and the pinned model revision.

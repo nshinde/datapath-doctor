@@ -7,6 +7,7 @@ import statistics
 from pathlib import Path
 
 from datapath_doctor.experiment_evidence import sha256_file, validate_record
+from datapath_doctor.inference_diagnostics import InferenceTrial, Signal, diagnose, fit_baseline
 
 CONDITIONS = ("baseline", "storage", "cpu", "combined", "recovery")
 
@@ -101,6 +102,36 @@ def analyze_cohort(cohort_dir: Path):
     if set(block_values) != {1, 2, 3, 4, 5} or len(seen) != 25:
         raise ValueError("cohort is not five complete balanced blocks")
     effects = paired_effects(block_values)
+    baseline_trials = []
+    for record, raw, manifest_path in records:
+        if raw["condition"] != "baseline":
+            continue
+        child_raw_path = next((path for path in (manifest_path.parent / "model-runs").glob("*/raw.json")), None)
+        child_raw = json.loads(child_raw_path.read_text(encoding="utf-8")) if child_raw_path else {}
+        psi = child_raw.get("phase_system_signals", {}).get("model_load", {}).get("cpu_psi_some_fraction")
+        if psi is not None:
+            baseline_trials.append(InferenceTrial(
+                {"model_load": raw["target_model_load_s"]},
+                {"cpu_psi_some_fraction": Signal(psi, "system-wide CPU PSI", "observed", "fraction")},
+                trial_id=record["run_id"],
+            ))
+    development_diagnostics = {condition: {} for condition in ("cpu", "combined")}
+    if len(baseline_trials) == 5:
+        bands = fit_baseline(baseline_trials)
+        for record, raw, manifest_path in records:
+            condition = raw["condition"]
+            if condition not in development_diagnostics:
+                continue
+            child_path = next((path for path in (manifest_path.parent / "model-runs").glob("*/raw.json")), None)
+            child_raw = json.loads(child_path.read_text(encoding="utf-8")) if child_path else {}
+            psi = child_raw.get("phase_system_signals", {}).get("model_load", {}).get("cpu_psi_some_fraction")
+            signals = ({"cpu_psi_some_fraction": Signal(psi, "system-wide CPU PSI", "observed", "fraction")}
+                       if psi is not None else {})
+            findings = diagnose(InferenceTrial({"model_load": raw["target_model_load_s"]}, signals,
+                                               trial_id=record["run_id"]), bands)
+            cpu_findings = [finding for finding in findings if finding.category == "cpu_model_load"]
+            outcome = cpu_findings[0].classification if cpu_findings else "no_cpu_model_load_finding"
+            development_diagnostics[condition][outcome] = development_diagnostics[condition].get(outcome, 0) + 1
     condition_summary = {
         condition: distribution(raw["target_model_load_s"] for record, raw, _ in records
                                 if raw["condition"] == condition)
@@ -117,6 +148,11 @@ def analyze_cohort(cohort_dir: Path):
         "source_commits": sorted({record["source"]["commit"] for record, _, _ in records}),
         "block_count": 5, "trial_count": len(records), "condition_distributions": condition_summary,
         "paired_block_effects": effects,
+        "development_only_cpu_rule_outcomes": {
+            "baseline_calibration_trials": len(baseline_trials),
+            "fault_trial_classifications": development_diagnostics,
+            "interpretation": "exploratory same-cohort application of the current global-PSI corroborator; not held-out accuracy",
+        },
         "independent_telemetry": {
             "target_model_read_bytes_by_condition": {
                 condition: distribution(values) for condition, values in target_read_bytes.items()

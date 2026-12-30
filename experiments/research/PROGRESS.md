@@ -335,3 +335,38 @@ has been performed.
   repeated CogVideoX inference and held-out diagnostic evaluation also remain
   incomplete. The approved storage pilot does not complete the full research
   evaluation. Do not report the research GPU plan as complete.
+
+## Replacement A100 continuation (2026-12-29)
+
+- Repeated the storage-contention experiment in five balanced blocks with
+  file-scoped `POSIX_FADV_DONTNEED` on the model weights before each trial.
+  Task `read_bytes` confirmed that each model-load phase read the full
+  988,097,824-byte shard (988,098,560 bytes observed) in all 15 trials. The
+  five 512 MiB direct-read fault helpers were independently verified by process
+  I/O and block sectors. Startup medians/MAD/ranges were 4.3920/0.0234/
+  4.3432–4.5570 s baseline, 4.3803/0.0263/4.3270–4.4296 s fault, and
+  4.3836/0.0236/4.3599–4.4220 s recovery. Paired fault-minus-baseline median
+  was -0.0416 s (MAD 0.0791, range -0.1767–+0.0507); no consistent slowdown
+  or storage root cause is supported. Details and the checked analysis digest
+  are in `STORAGE_CONTENTION.md`; raw cohort is under persistent
+  `runs/storage-contention/b3a94cae9cb84b208e3e609b197c15ac/`.
+- Ran five balanced 4 GiB process-local allocation blocks. Helper RSS, session
+  cgroup `memory.current`, and host `MemAvailable` independently confirmed
+  delivery near 4 GiB. Cgroup and system PSI remained zero and memory events
+  did not change because the guest had about 223 GiB available and no cgroup
+  memory limit. Startup paired fault-minus-baseline median was -0.0340 s (MAD
+  0.0272, range -0.1287–+0.0675); this is allocation without observed memory
+  pressure, not a memory-pressure fault or diagnosis. Full results and digest
+  are in `MEMORY_ALLOCATION.md`; raw cohort is under persistent
+  `runs/memory-allocation/1b67997eaeb445f085fb75cca117b0ff/`.
+- The first storage run on the replacement instance retained an outer
+  supervisor timeout after its baseline child had completed; a later bounded
+  retry completed. The memory runner's first launch failed at Python import
+  setup before allocation; the corrected invocation completed. Both failures
+  remain preserved and are excluded from successful cohort statistics.
+- At code revision `d3d40ab`, regression suites passed on A100 (183 passed)
+  and locally (181 passed, 2 skipped). Re-run after the current documentation
+  update and subsequent queueing implementation. Queueing, combined
+  bottlenecks, repeated video generation, held-out diagnostic metrics and
+  instrumentation overhead remain outstanding; the research evaluation is
+  incomplete.

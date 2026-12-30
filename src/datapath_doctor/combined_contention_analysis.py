@@ -12,7 +12,7 @@ CONDITIONS = ("baseline", "storage", "cpu", "combined", "recovery")
 
 
 def distribution(values):
-    values = [float(value) for value in values]
+    values = [float(value) for value in values if value is not None]
     if not values:
         return {"count": 0, "median": None, "mad": None, "min": None, "max": None}
     median = statistics.median(values)
@@ -60,6 +60,9 @@ def analyze_cohort(cohort_dir: Path):
         raw = json.loads((manifest_path.parent / "raw.json").read_text(encoding="utf-8"))
         records.append((record, raw, manifest_path))
     block_values = {}
+    target_read_bytes = {}
+    storage_io_records = []
+    cpu_time_records = []
     seen = set()
     for record, raw, path in records:
         block = raw["balanced_block"]
@@ -77,6 +80,18 @@ def analyze_cohort(cohort_dir: Path):
         if raw["cpu_helper"]["verified"] != has_cpu:
             raise ValueError(f"CPU helper delivery mismatch: {path.parent}")
         block_values.setdefault(block, {})[condition] = raw["target_model_load_s"]
+        child_raws = sorted((path.parent / "model-runs").glob("*/raw.json"))
+        if len(child_raws) != 1:
+            raise ValueError(f"expected one target raw record: {path.parent}")
+        child_raw = json.loads(child_raws[0].read_text(encoding="utf-8"))
+        io_delta = child_raw.get("phase_system_signals", {}).get("model_load", {}).get("process_io_delta", {})
+        target_read_bytes.setdefault(condition, []).append(io_delta.get("read_bytes"))
+        if raw["storage_helper"]["verified"]:
+            storage_io_records.append({"helper_bytes": raw["storage_helper"]["bytes_read"],
+                                       "process_read_bytes": raw["storage_helper"]["proc_read_bytes"],
+                                       "device_sector_delta": raw["storage_helper"]["device_sector_delta"]})
+        if raw["cpu_helper"]["verified"]:
+            cpu_time_records.append(raw["cpu_helper"]["cpu_time_s"])
     if set(block_values) != {1, 2, 3, 4, 5} or len(seen) != 25:
         raise ValueError("cohort is not five complete balanced blocks")
     effects = paired_effects(block_values)
@@ -96,6 +111,17 @@ def analyze_cohort(cohort_dir: Path):
         "source_commits": sorted({record["source"]["commit"] for record, _, _ in records}),
         "block_count": 5, "trial_count": len(records), "condition_distributions": condition_summary,
         "paired_block_effects": effects,
+        "independent_telemetry": {
+            "target_model_read_bytes_by_condition": {
+                condition: distribution(values) for condition, values in target_read_bytes.items()
+            },
+            "verified_storage_helper_bytes": distribution(item["helper_bytes"] for item in storage_io_records),
+            "verified_storage_helper_process_read_bytes": distribution(
+                item["process_read_bytes"] for item in storage_io_records),
+            "verified_device_sector_delta": distribution(item["device_sector_delta"]
+                                                          for item in storage_io_records),
+            "verified_cpu_helper_cpu_time_s": distribution(cpu_time_records),
+        },
         "delivery_validation": {"storage_confirmed_trials": verified_counts["storage"],
                                 "cpu_confirmed_trials": verified_counts["cpu"],
                                 "all_target_runs_completed": True,

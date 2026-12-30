@@ -5,7 +5,10 @@ from experiments.research.run_combined_contention_cohort import (
     same_filesystem,
     trial_fault_metadata,
 )
-from datapath_doctor.combined_contention_analysis import paired_effects
+from datapath_doctor.combined_contention_analysis import (
+    distribution as analysis_distribution,
+    paired_effects,
+)
 
 
 def test_balanced_order_contains_all_five_conditions_per_block():
@@ -64,3 +67,9 @@ def test_paired_effects_calculates_additive_interaction():
         assert "five conditions" in str(error)
     else:
         raise AssertionError("incomplete blocks should be rejected")
+
+
+def test_analysis_distribution_ignores_unavailable_signal_values():
+    assert analysis_distribution([1, None, 3]) == {
+        "count": 2, "median": 2.0, "mad": 1.0, "min": 1.0, "max": 3.0,
+    }

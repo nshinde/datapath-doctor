@@ -693,6 +693,10 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   The held-out cache effect is limited to local-ext4 model-load time; online
   detection latency and full engine overhead remain unmeasured. The A100 suite
   passed 221 tests at `aaa07d4`; local suite passed 219, 2 skipped.
+- The ten-run no-fault, fixed-affinity baseline cohort is implemented and
+  committed; it will calibrate current-instance model-load and per-process
+  scheduler-wait distributions before the proposed combined treatment cohort.
+  Baseline collection is pending.
 - Combined-bottleneck conditions and independent ground-truth evaluation of
   simultaneous causes.
 - Additional held-out fault categories and models; broader top-k localization

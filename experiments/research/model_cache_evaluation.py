@@ -22,6 +22,11 @@ def load_cohort(cohort_dir: Path, schema_path: Path) -> dict:
         raise ValueError("cohort summary checksum mismatch")
     if not summary.get("complete") or len(summary.get("results", [])) != 10:
         raise ValueError("cache cohort is incomplete")
+    if sum(item.get("condition") == "cold" for item in summary["results"]) != 5 or \
+            sum(item.get("condition") == "warm" for item in summary["results"]) != 5:
+        raise ValueError("cache cohort must contain five cold and five warm trials")
+    if sum(f["size_bytes"] for f in summary["model_files"]) != int(summary["model_bytes"]):
+        raise ValueError("model inventory byte count is inconsistent")
     schema = json.loads(Path(schema_path).read_text())
     rows = []
     for item in summary["results"]:
@@ -35,13 +40,20 @@ def load_cohort(cohort_dir: Path, schema_path: Path) -> dict:
                       if p["phase"] == "model_load" and p["success"]), None)
         if item["status"] != "completed" or phase is None:
             raise ValueError("cache cohort contains an unsuccessful model load")
-        io_bytes = item.get("process_io_delta_during_model_load", {}).get("read_bytes")
+        signals = raw.get("phase_system_signals", {}).get("model_load", {})
+        io_bytes = signals.get("process_io_delta", {}).get("read_bytes")
         if io_bytes is None or int(io_bytes) < 0:
             raise ValueError("process read_bytes is missing or invalid")
         if item["cache_state_before_model_load"] not in {"verified-cold", "verified-warm"}:
             raise ValueError("cache state is not independently verified")
         if item["condition"] not in {"cold", "warm"}:
             raise ValueError("unsupported cache condition")
+        if item["cache_state_before_model_load"] != f"verified-{item['condition']}":
+            raise ValueError("verified cache state disagrees with assigned condition")
+        if item.get("process_io_delta_during_model_load", {}).get("read_bytes") != io_bytes:
+            raise ValueError("cohort read_bytes disagrees with child raw record")
+        if sha256_file(Path(item["log"])) != item["log_sha256"]:
+            raise ValueError("trial log checksum mismatch")
         rows.append({
             "block": int(item["block"]), "condition": item["condition"],
             "cache_state": item["cache_state_before_model_load"],

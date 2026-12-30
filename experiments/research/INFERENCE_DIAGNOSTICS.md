@@ -121,6 +121,20 @@ the CPU rule. Per-process scheduler-wait is more responsive within balanced
 blocks, but its absolute calibration also drifts. Do not treat aligned high
 timing plus an out-of-date absolute scheduler threshold as root-cause evidence.
 
+`assess_calibration` now compares a frozen robust baseline with at least five
+independently designated healthy probes. It reports stable, drift,
+partial-shift, unsupported, or insufficient evidence. A calibration is marked
+drifted when robust outliers occur in both a lifecycle phase and subsystem
+signals; any non-stable state causes `diagnose` to abstain with a
+`calibration_health` finding. This gate does not infer that an unlabeled
+production request is healthy. The evaluator applies it retrospectively using
+the five known baseline-condition trials in each combined cohort. In both the
+0.5B and 7B holdouts, it detected model-load, CPU PSI, and runnable-wait shift
+and abstained on all 25 trials. FPR fell to zero, with recall zero and positive
+abstention 1.0. The gate demonstrates explicit failure containment, not useful
+diagnostic coverage. It needs prospective validation with an operationally
+available source of healthy controls and an untouched cohort.
+
 The model-weight cache rule requires both a robust high-outlier `model_load`
 phase and a high robust outlier in process `read_bytes` normalized by total
 model-weight bytes. Missing or unsupported process I/O remains missing; zero

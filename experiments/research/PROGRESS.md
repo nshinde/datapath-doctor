@@ -731,7 +731,7 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   verified helper delivery, not proof that CPU contention caused every
   individual slowdown. Block-bootstrap 95% intervals for engine F1 were
   0.571–0.714 and for FPR 0.533–1.0. Evaluation SHA-256:
-  `5123e8c24c6da77772f1d9343039107dc394a6ee2eb0958aaf5f53caa4205277`.
+  `61fdf39305b05cda3ee1d477fd9c977031dba4f6d12b4e1c58e3b0607246b41a`.
 - A separately reproducible paired-block analysis reports the within-block
   effects above and preserves all five individual differences. Process
   runnable-wait CPU-minus-baseline was +2.501 median (MAD 0.052, range
@@ -780,15 +780,31 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   static cross-time diagnosis is not. Paired analysis SHA-256:
   `a48a593f0a5ad9cc35dd3ed13f2ab19960a4a3c30e385fda150e214486001032`;
   evaluation SHA-256:
-  `53d3ee1a8e31f5b83eabb8cdd07ee0eb44d24fd43b909903a5b63d96743c968c`.
+  `238f529ead5593bc43cb8faace718c8ac83c156ea729512a3e8d3bffa07d4c44`.
 - Recalibrating the same current rule from the five baseline controls within
   the 7B cohort reduced sensitivity: it produced a CPU root candidate in only
   one of five CPU-only trials and two of five combined trials; the others were
   symptoms. This is exploratory same-cohort analysis, not held-out accuracy.
+- Added a calibration-health gate that uses at least five independently
+  designated healthy probes. It flags calibration drift only when a robust
+  outlier is present in both a lifecycle phase and subsystem-signal family;
+  unsupported or partial calibration shifts also force abstention. The
+  threshold is the baseline's existing robust multiplier, not a workload-
+  specific timing constant. Applying it retrospectively to the two preserved
+  holdouts detected drift in model-load, CPU PSI, and runnable-wait in both.
+  It reduced FPR from 0.80 to 0 and from 1.0 to 0, respectively, by abstaining
+  on all 25 trials in each cohort. Recall was 0, positive abstention 1.0, and
+  overall abstention 1.0. This is an explicit safety/coverage tradeoff, not a
+  successful localization result; the comparison used known controls from
+  those cohorts and is not online evaluation. Updated evaluation hashes are
+  `61fdf39305b05cda3ee1d477fd9c977031dba4f6d12b4e1c58e3b0607246b41a` (0.5B)
+  and `238f529ead5593bc43cb8faace718c8ac83c156ea729512a3e8d3bffa07d4c44`
+  (7B).
 - Research direction now centers on calibration drift and supported abstention.
-  Preserve both failed static-baseline evaluations. Any drift-aware method
-  requires a fresh untouched holdout and must account for the cost and safety
-  of obtaining contemporaneous healthy controls.
+  Preserve both failed static-baseline evaluations. The first drift gate has
+  been evaluated retrospectively and needs a fresh untouched prospective
+  holdout; it must also account for the cost and safety of obtaining
+  contemporaneous healthy controls.
 - Additional held-out fault categories and models; broader top-k localization
   and online detection-latency assessment; full diagnostic-engine overhead.
 - Extend memory-pressure severity and model coverage. The first held-out
@@ -800,7 +816,7 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
 - Systematic related-work verification and manuscript review. No merge to
   `main`, instance termination, or paper submission has occurred.
 - After the current software and documentation updates, the local regression
-  suite passed 226 tests with 2 skipped; the A100-host suite passed 228 tests
+  suite passed 230 tests with 2 skipped; the A100-host suite passed 232 tests
   with third-party pytest plugin autoload disabled for the existing host
   environment. The A100 had no active research process, 0% GPU utilization,
   and 0 MiB GPU memory at the final check.

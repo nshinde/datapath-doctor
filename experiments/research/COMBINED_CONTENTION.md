@@ -162,11 +162,25 @@ delivery, not that each positive-labeled trial was causally slowed.
 Raw results, evaluation, and paired analysis remain on persistent storage in
 `runs/combined-contention-holdout/bad15442376f41f88d9c32186844b375/`.
 Summary SHA-256 is `1566846fde35952920f01b4b5af1b46d6465ccc9d89ffde4cf000ab0894e25c6`;
-evaluation SHA-256 is `5123e8c24c6da77772f1d9343039107dc394a6ee2eb0958aaf5f53caa4205277`;
+evaluation SHA-256 is `61fdf39305b05cda3ee1d477fd9c977031dba4f6d12b4e1c58e3b0607246b41a`;
 paired analysis SHA-256 is
 `a7981abca4274eb44bce4e8b02abcaabd884c45ad7ec9c1250e96ec1c76d7ec1`.
 Treat this as the primary held-out result. Any drift-aware rule revision must
 be evaluated on a new untouched cohort.
+
+### Calibration-health abstention analysis
+
+The evaluator now also checks the five known healthy baseline trials in each
+cohort against the frozen development bands. The gate uses the existing robust
+multiplier and flags calibration health when outliers appear in both phase
+timing and subsystem-signal families. Applying it retrospectively found drift
+in model load, CPU PSI, and runnable-wait for both models. On the 0.5B holdout,
+the gate reduced FPR from 0.80 to 0 by abstaining on all 25 trials; recall was
+0 and positive abstention 1.0. The gate therefore avoids unsupported root
+causes but provides no localization coverage under drift. This comparison
+uses known controls from the evaluated cohort and is not an online evaluation.
+The expanded 0.5B evaluation SHA-256 is
+`61fdf39305b05cda3ee1d477fd9c977031dba4f6d12b4e1c58e3b0607246b41a`.
 
 ## Qwen2.5-7B replication
 
@@ -218,11 +232,18 @@ Persistent summary SHA-256 is
 analysis SHA-256 is
 `a48a593f0a5ad9cc35dd3ed13f2ab19960a4a3c30e385fda150e214486001032`, and
 evaluation SHA-256 is
-`53d3ee1a8e31f5b83eabb8cdd07ee0eb44d24fd43b909903a5b63d96743c968c`. All
+`238f529ead5593bc43cb8faace718c8ac83c156ea729512a3e8d3bffa07d4c44`. All
 raw trial evidence is stored under `runs/combined-contention-7b/` on the
 persistent research filesystem. Analysis metadata is generated using the
 model identity and records that this paired analysis is exploratory rather
 than a held-out accuracy estimate.
+
+With the calibration-health gate, the 7B FPR also falls from 1.0 to 0 by
+abstaining on all 25 trials, including every positive. Recall is 0 and
+positive abstention 1.0. This is the same conservative coverage failure as
+0.5B; the gate correctly reports that the old calibration is unusable, but it
+does not localize a cause. The 7B evaluation hash above includes both ungated
+and gated metrics.
 
 ## Preserved setup-mismatch cohort
 

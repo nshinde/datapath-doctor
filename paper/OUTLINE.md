@@ -36,8 +36,11 @@ model sizes, but system-wide CPU PSI moved opposite to the treatment. Two
 cross-time held-out comparisons exposed baseline drift: the current engine
 matched timing-only at FPR 0.80 on 0.5B and at FPR 1.0 on 7B. These results
 establish controlled measurement and one application-queue localization case,
-not general
-  diagnostic accuracy. In separate five-positive held-out queue cohorts for
+not general diagnostic accuracy. A calibration-health gate cut FPR to zero in
+retrospective analysis by abstaining on every trial, including all injected
+CPU trials; positive coverage was zero. It contains unsupported diagnoses but
+does not yet provide useful coverage. A fresh prospective holdout is required.
+  Separate five-positive held-out queue cohorts for
   Qwen2.5-0.5B and Qwen2.5-7B, the evidence engine and independent threshold
   comparator detected all positives without false positives; timing-only made
   one false positive on 0.5B and none on 7B. Threshold performance matched the

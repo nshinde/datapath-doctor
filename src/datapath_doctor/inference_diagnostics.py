@@ -83,6 +83,16 @@ class Finding:
     evidence: Mapping[str, object] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class CalibrationAssessment:
+    """Health of historical bands against independently known healthy probes."""
+
+    status: str  # stable | drift | partial_shift | unsupported | insufficient
+    shifted_metrics: tuple[str, ...] = ()
+    probe_count: int = 0
+    evidence: Mapping[str, object] = field(default_factory=dict)
+
+
 def fit_baseline(trials: Iterable[InferenceTrial], *, multiplier: float = 3.5) -> dict[str, RobustBand]:
     """Fit per-metric robust bands from healthy development trials only."""
     samples: dict[str, list[float]] = {}
@@ -98,8 +108,69 @@ def fit_baseline(trials: Iterable[InferenceTrial], *, multiplier: float = 3.5) -
             for name, values in samples.items() if len(values) >= 5}
 
 
-def diagnose(trial: InferenceTrial, baseline: Mapping[str, RobustBand]) -> list[Finding]:
+def assess_calibration(baseline: Mapping[str, RobustBand],
+                       healthy_probes: Iterable[InferenceTrial], *,
+                       minimum_probes: int = 5) -> CalibrationAssessment:
+    """Check whether known-healthy probes still fit a frozen cross-layer baseline.
+
+    This check requires explicitly designated healthy probes. It does not infer
+    health from an unlabeled production trial. Drift is reported when robust
+    outliers occur in both lifecycle phases and subsystem signals; a shift in
+    only one evidence family is retained as partial_shift and still makes the
+    calibration unsafe for root-cause findings.
+    """
+    probes = list(healthy_probes)
+    if len(probes) < minimum_probes:
+        return CalibrationAssessment("insufficient", probe_count=len(probes),
+                                     evidence={"minimum_probes": minimum_probes})
+    samples: dict[str, list[float]] = {}
+    for probe in probes:
+        for name, value in probe.phase_s.items():
+            if math.isfinite(value):
+                samples.setdefault(f"phase.{name}", []).append(float(value))
+        for name, signal in probe.signals.items():
+            if signal.status == "observed" and signal.value is not None:
+                samples.setdefault(f"signal.{name}", []).append(float(signal.value))
+    comparable = sorted(set(baseline) & set(samples))
+    phases = [key for key in comparable if key.startswith("phase.")]
+    signals = [key for key in comparable if key.startswith("signal.")]
+    if not phases or not signals:
+        return CalibrationAssessment(
+            "unsupported", probe_count=len(probes),
+            evidence={"comparable_metrics": comparable,
+                      "required_families": ["phase", "signal"]},
+        )
+    shifted = []
+    for key in comparable:
+        if len(samples[key]) < minimum_probes:
+            continue
+        center = statistics.median(samples[key])
+        score = baseline[key].score(center)
+        if score is not None and score > baseline[key].multiplier:
+            shifted.append(key)
+    phase_shift = any(key.startswith("phase.") for key in shifted)
+    signal_shift = any(key.startswith("signal.") for key in shifted)
+    status = ("drift" if phase_shift and signal_shift else
+              "partial_shift" if shifted else "stable")
+    return CalibrationAssessment(
+        status, tuple(shifted), len(probes),
+        {"comparable_metrics": comparable,
+         "phase_shift": phase_shift, "signal_shift": signal_shift},
+    )
+
+
+def diagnose(trial: InferenceTrial, baseline: Mapping[str, RobustBand], *,
+             calibration: CalibrationAssessment | None = None) -> list[Finding]:
     """Evaluate general cross-layer patterns and retain abstentions explicitly."""
+    if calibration is not None and calibration.status != "stable":
+        return [Finding(
+            "calibration_health", "abstain", "insufficient",
+            "Frozen baseline is not validated against current healthy controls; root-cause localization is withheld.",
+            {"calibration_status": calibration.status,
+             "shifted_metrics": list(calibration.shifted_metrics),
+             "probe_count": calibration.probe_count,
+             **dict(calibration.evidence)},
+        )]
     def phase_outlier(name: str) -> bool:
         value = trial.phase_s.get(name)
         band = baseline.get(f"phase.{name}")

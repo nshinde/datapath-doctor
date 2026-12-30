@@ -8,7 +8,9 @@ import statistics
 from pathlib import Path
 
 from datapath_doctor.experiment_evidence import sha256_file, validate_record
-from datapath_doctor.inference_diagnostics import InferenceTrial, Signal, diagnose, fit_baseline
+from datapath_doctor.inference_diagnostics import (
+    InferenceTrial, Signal, assess_calibration, diagnose, fit_baseline,
+)
 
 CONDITIONS = ("baseline", "storage", "cpu", "combined", "recovery")
 
@@ -159,6 +161,14 @@ def evaluate(development: dict, holdout: dict, *, seed: int = 73031) -> dict:
     wait_band = bands["signal.process_runnable_wait_fraction"]
     psi_band = bands.get("signal.cpu_psi_some_fraction")
     max_healthy_wait = max(r["process_runnable_wait_fraction"] for r in development["rows"])
+    holdout_controls = [row for row in holdout["rows"] if row["condition"] == "baseline"]
+    calibration_assessment = assess_calibration(bands, [InferenceTrial(
+        {"model_load": row["model_load_s"]},
+        {name: Signal(row[name], name,
+                      "observed" if row.get(name) is not None else "missing", "fraction")
+         for name in ("cpu_psi_some_fraction", "process_runnable_wait_fraction")},
+        trial_id=row["run_id"],
+    ) for row in holdout_controls])
     rows = []
     for row in holdout["rows"]:
         trial = InferenceTrial(
@@ -168,19 +178,26 @@ def evaluate(development: dict, holdout: dict, *, seed: int = 73031) -> dict:
             trial_id=row["run_id"],
         )
         findings = diagnose(trial, bands)
+        gated_findings = diagnose(trial, bands, calibration=calibration_assessment)
         cpu = next((x for x in findings if x.category == "cpu_model_load"), None)
+        gated_cpu = next((x for x in gated_findings
+                          if x.category in {"cpu_model_load", "calibration_health"}), None)
         rows.append({**row, "ground_truth_cpu": row["cpu_treatment_verified"],
                      "predictions": {
                          "phase_timing_only": phase_band.is_high_outlier(row["model_load_s"]),
                          "independent_scheduler_threshold": row["process_runnable_wait_fraction"] is not None and row["process_runnable_wait_fraction"] > max_healthy_wait,
                          "evidence_engine_cpu_root_candidate": bool(cpu and cpu.classification == "root_cause_candidate"),
+                         "evidence_engine_with_drift_gate": bool(
+                             gated_cpu and gated_cpu.category == "cpu_model_load"
+                             and gated_cpu.classification == "root_cause_candidate"),
                      },
                      "engine_finding": ({"classification": cpu.classification,
                                          "confidence": cpu.confidence,
                                          "evidence": dict(cpu.evidence)} if cpu else None)})
     keys = {"phase_timing_only": "phase_timing_only",
             "independent_scheduler_threshold": "independent_scheduler_threshold",
-            "evidence_engine": "evidence_engine_cpu_root_candidate"}
+            "evidence_engine": "evidence_engine_cpu_root_candidate",
+            "evidence_engine_with_drift_gate": "evidence_engine_with_drift_gate"}
     methods = {}
     for name, key in keys.items():
         methods[name] = _metrics(rows, key)
@@ -193,6 +210,16 @@ def evaluate(development: dict, holdout: dict, *, seed: int = 73031) -> dict:
         sum(not r["predictions"][engine_key] for r in rows) / len(rows) if rows else None)
     methods["evidence_engine"]["positive_abstention_rate"] = (
         sum(not r["predictions"][engine_key] for r in positives) / len(positives) if positives else None)
+    gated = methods["evidence_engine_with_drift_gate"]
+    gated["top_1_localization_accuracy"] = (
+        sum(r["predictions"][keys["evidence_engine_with_drift_gate"]] for r in positives)
+        / len(positives) if positives else None)
+    gated["abstention_rate"] = (
+        sum(not r["predictions"][keys["evidence_engine_with_drift_gate"]] for r in rows)
+        / len(rows) if rows else None)
+    gated["positive_abstention_rate"] = (
+        sum(not r["predictions"][keys["evidence_engine_with_drift_gate"]] for r in positives)
+        / len(positives) if positives else None)
     classifications = {}
     for condition in CONDITIONS:
         classifications[condition] = {}
@@ -212,7 +239,13 @@ def evaluate(development: dict, holdout: dict, *, seed: int = 73031) -> dict:
             "calibration": {"model_load_band": vars(phase_band),
                             "process_runnable_wait_band": vars(wait_band),
                             "system_cpu_psi_band": vars(psi_band) if psi_band else None,
-                            "independent_scheduler_threshold_max_healthy": max_healthy_wait},
+                            "independent_scheduler_threshold_max_healthy": max_healthy_wait,
+                            "heldout_healthy_control_assessment": {
+                                "status": calibration_assessment.status,
+                                "shifted_metrics": list(calibration_assessment.shifted_metrics),
+                                "probe_count": calibration_assessment.probe_count,
+                                "evidence": dict(calibration_assessment.evidence),
+                            }},
             "methods": methods, "engine_classifications_by_condition": classifications,
             "online_detection_latency_ms": None,
             "limitations": [
@@ -220,6 +253,7 @@ def evaluate(development: dict, holdout: dict, *, seed: int = 73031) -> dict:
                 "Positive labels indicate independently verified CPU-helper delivery, not a claim that every delivered treatment delayed the target.",
                 "Storage-only helper delivery is a negative label for CPU localization and is not evaluated as a storage rule here.",
                 "Online detection latency and full engine instrumentation overhead are not measured.",
+                "The drift-gate comparison uses five known healthy control runs from the held-out cohort; it is a retrospective calibration-health analysis, not an online detector evaluation.",
             ],
             "trials": rows}
 

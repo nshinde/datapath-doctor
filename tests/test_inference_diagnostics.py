@@ -4,6 +4,7 @@ from datapath_doctor.inference_diagnostics import (
     InferenceTrial,
     RobustBand,
     Signal,
+    assess_calibration,
     diagnose,
     fit_baseline,
 )
@@ -28,6 +29,36 @@ def test_robust_band_requires_independent_baseline_trials():
     band = RobustBand.fit([1, 1.1, 0.9, 1.05, 0.95])
     assert band.is_high_outlier(2.0)
     assert not band.is_high_outlier(1.1)
+
+
+def test_calibration_assessment_accepts_matching_healthy_probes():
+    historical = baseline_trials()
+    assessment = assess_calibration(fit_baseline(historical), historical)
+    assert assessment.status == "stable"
+    assert assessment.shifted_metrics == ()
+
+
+def test_calibration_drift_gate_abstains_across_shifted_evidence_families():
+    baseline = fit_baseline(baseline_trials())
+    healthy_controls = [InferenceTrial(
+        {"storage_read": 4.0 + i * 0.05, "first_token": 0.02},
+        {"storage_fetch_bytes": Signal(1024.0, "proc_io", unit="bytes"),
+         "io_psi_some": Signal(0.0, "psi", unit="percent")},
+    ) for i in range(5)]
+    assessment = assess_calibration(baseline, healthy_controls)
+    assert assessment.status == "drift"
+    finding = diagnose(healthy_controls[0], baseline, calibration=assessment)[0]
+    assert finding.category == "calibration_health"
+    assert finding.classification == "abstain"
+    assert "phase.storage_read" in finding.evidence["shifted_metrics"]
+
+
+def test_calibration_assessment_abstains_when_probe_evidence_is_missing():
+    baseline = fit_baseline(baseline_trials())
+    probes = [InferenceTrial({"storage_read": 1.0}, {}) for _ in range(5)]
+    assessment = assess_calibration(baseline, probes)
+    assert assessment.status == "unsupported"
+    assert diagnose(probes[0], baseline, calibration=assessment)[0].classification == "abstain"
 
 
 def test_fit_baseline_omits_unobservable_or_under_sampled_metrics():

@@ -50,7 +50,10 @@ positive localization rate therefore does not imply useful overall accuracy.
 Within-block controls showed a consistent CPU-associated model-load increase,
 and storage-only direct reads showed only a small paired increase. A second
 Qwen2.5-7B holdout produced an FPR of 1.0 for timing-only, scheduler-only, and
-engine methods under further baseline drift. A paired five-block
+engine methods under further baseline drift. A calibration-health gate
+reduced false positives to zero on both holds by abstaining on all trials,
+including all injected cases; recall was zero. This demonstrates a safety-
+coverage tradeoff rather than successful localization. A paired five-block
 startup-runner ablation is reported, but does not measure full diagnostic-
 engine overhead.
 \end{abstract}
@@ -323,6 +326,19 @@ transporting across the observed host state. The balanced paired treatment
 contrasts remain useful experimental evidence, but do not rescue the online
 diagnostic rule's false-positive rate.
 
+We added a calibration-health check that compares the frozen robust bands
+against at least five designated healthy controls. It reports a drift state
+when outliers occur in both lifecycle timing and subsystem-signal families;
+the diagnostic API then abstains. Retrospective evaluation on the five known
+baseline trials in each combined cohort marked model-load, CPU PSI, and
+runnable-wait as shifted for both model sizes. The gate reduced FPR to zero,
+but abstained on all 25 trials in each cohort, including every injected CPU
+condition (recall 0, positive abstention 1.0). These are the same cohorts that
+motivated the gate, and the control trials are supplied offline. We therefore
+report this as failure containment and a measurable coverage cost, not as a
+validated online detector improvement. An untouched prospective evaluation
+with a realistic source of healthy controls remains necessary.
+
 \subsection{Compile-cache experiment}
 Three balanced fresh-process blocks compared uncompiled, cold-cache compiled,
 and warm-cache compiled forwards on each Qwen model. For Qwen2.5-0.5B,
@@ -397,7 +413,9 @@ The inference rules have narrow held-out queue and CPU evaluations, but no
 cross-layer held-out accuracy evaluation across many fault categories. Two
 combined CPU/storage holdouts found high false-positive rates under baseline
 drift, reaching 1.0 on the later 7B study. Drift-aware abstention and
-recalibration need a new untouched evaluation. Current runs
+recalibration abstains on all trials in retrospective analysis and has no
+positive coverage. It needs a new untouched prospective evaluation with
+realistic healthy controls. Current runs
 do not include aligned time-series telemetry
 for every storage, CPU, memory, CUDA, GPU utilization, and lifecycle signal.
 Guest-side virtiofs observability does

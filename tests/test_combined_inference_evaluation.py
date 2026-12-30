@@ -31,6 +31,34 @@ def test_combined_evaluator_uses_frozen_no_fault_baselines():
     assert engine["tn"] == 15 and engine["fn"] == 0
     assert engine["top_1_localization_accuracy"] == 1.0
     assert result["methods"]["independent_scheduler_threshold"]["f1"] == 1.0
+    gated = result["methods"]["evidence_engine_with_drift_gate"]
+    assert result["calibration"]["heldout_healthy_control_assessment"]["status"] == "stable"
+    assert gated["tp"] == 10 and gated["fp"] == 0
+
+
+def test_combined_evaluator_abstains_when_healthy_controls_shift():
+    dev = {"cohort_id": "dev", "model": "model", "model_revision": "revision",
+           "summary_sha256": "a" * 64, "rows": [baseline_row(i) for i in range(10)]}
+    rows = []
+    for block in range(1, 6):
+        for condition in ("baseline", "storage", "cpu", "combined", "recovery"):
+            has_cpu = condition in {"cpu", "combined"}
+            is_control = condition == "baseline"
+            rows.append({"block": block, "condition": condition,
+                         "cpu_treatment_verified": has_cpu,
+                         "storage_treatment_verified": condition in {"storage", "combined"},
+                         "model_load_s": 6.0 if is_control else (7.0 if has_cpu else 6.0),
+                         "cpu_psi_some_fraction": 0.6 if is_control else 0.5,
+                         "process_runnable_wait_fraction": 0.8 if is_control else (1.0 if has_cpu else 0.8),
+                         "run_id": f"{condition}-{block}"})
+    holdout = {"cohort_id": "shifted", "model": "model", "model_revision": "revision",
+               "summary_sha256": "b" * 64, "rows": rows}
+    result = evaluate(dev, holdout)
+    assert result["calibration"]["heldout_healthy_control_assessment"]["status"] == "drift"
+    gated = result["methods"]["evidence_engine_with_drift_gate"]
+    assert gated["tp"] == 0 and gated["fp"] == 0 and gated["fn"] == 10
+    assert gated["false_positive_rate"] == 0.0
+    assert gated["positive_abstention_rate"] == 1.0
 
 
 def test_combined_evaluator_rejects_same_development_and_holdout():

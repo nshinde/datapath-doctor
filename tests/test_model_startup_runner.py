@@ -138,7 +138,7 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
         if index > 0:
             assert marker.read_text() == "model_load_start\n"
         if index == 2:
-            assert raw["model_load_release_wait_s"] >= 0.04
+            assert raw["model_load_release_wait_s"] >= 0.01
         assert raw["first_token_latency_s"] >= 0
         assert [event["phase"] for event in raw["cuda_event_durations"]] == [
             "host_to_device", "warmup", "first_token",

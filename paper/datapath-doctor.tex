@@ -24,12 +24,14 @@ experiment framework with immutable model revisions, per-run manifests,
 checksummed raw artifacts, and repeated-trial analysis. An initial A100 guest
 calibration verifies dedicated-file cache signals on local ext4 but finds no
 reliable guest-side cache or block-I/O signal for its attached virtiofs mount;
-attached cache state is therefore left unknown. Public Qwen2.5 and CogVideoX
-workloads establish measurement feasibility, not diagnostic accuracy. The
-planned evaluation uses controlled baseline, fault, and recovery trials,
-independent ground truth, held-out conditions, and timing-only and
-threshold-based comparison systems. Diagnostic performance results are
-withheld until these trials are authorized and completed.
+attached cache state is therefore left unknown. Public Qwen2.5 workloads
+include a controlled single-worker queue experiment, and three CogVideoX-2B
+generations completed. Two-client bursts added 9.617 ms and 11.853 ms median
+paired queue wait for the 0.5B and 7B models, respectively, while CUDA-event
+execution remained similar to baseline. These observations support one
+application-level localization result, not general diagnostic accuracy.
+Held-out evaluation, combined-fault localization, and paired
+instrumentation-overhead measurement remain incomplete.
 \end{abstract}
 
 \section{Introduction}
@@ -89,9 +91,11 @@ measure a physical interconnect independently.
 
 The Qwen runner marks model readiness after synchronized warmup and records
 the request start separately. The CogVideoX runner marks readiness after
-pipeline transfer and runtime setup and records generation start. The current
-runners measure isolated model startup and generation; they do not implement a
-serving scheduler or concurrent-session queue.
+pipeline transfer and runtime setup and records generation start. The queue
+runner keeps one model and one FIFO worker alive while two client threads issue
+one-token requests. It records enqueue, dequeue, completion,
+timestamp-reconstructed outstanding requests, and CUDA-event intervals. This
+is an application-level queue, not a production serving scheduler.
 
 \subsection{Evidence and diagnostic rules}
 The inference diagnostic prototype accepts phase durations and named,
@@ -108,9 +112,11 @@ host-to-device transfer, compilation, restore, device execution, or request
 queueing. An elevated phase with observed but non-corroborating signals is a
 contributing factor. An elevated phase with unavailable subsystem signals
 causes abstention. Slow model-load, warmup, first-token, or video-generation
-phases without localization remain lifecycle symptoms. These classifications
-are hypotheses pending intervention-based validation; the prototype is not
-yet connected to aligned live subsystem telemetry.
+phases without localization remain lifecycle symptoms. The queue rule accepts
+timestamp-reconstructed outstanding requests as independent occupancy
+evidence. It has been exercised against a controlled application-queue
+condition; other subsystem rules and overall diagnostic accuracy remain
+unevaluated against held-out fault labels.
 
 \subsection{Experiment provenance}
 Each run is written to a unique artifact directory with a JSON manifest and
@@ -143,23 +149,42 @@ system-wide and does not attribute pressure to one process.
 \section{Evaluation Methodology}
 \subsection{Workloads and current measurement feasibility}
 Experiments use public, revision-pinned models on an NVIDIA A100-SXM4-40GB.
-Existing feasibility runs include Qwen2.5-0.5B, Qwen2.5-7B, and one
-CogVideoX-2B generation. The startup runner records model loading, transfer,
+Workloads include Qwen2.5-0.5B, Qwen2.5-7B, and three repeated
+CogVideoX-2B generations. The startup runner records model loading, transfer,
 warmup, readiness, and first-token measurements. The video runner records
 pipeline loading, transfer, readiness, generation, event intervals, memory
-peak, and encoding. These observations establish that the workloads and
-recording paths execute; they are not a held-out diagnostic cohort.
+peak, and encoding. Five balanced queue blocks on each Qwen model compare two
+requests 300 ms apart with two simultaneous requests and recovery. This is a
+controlled application-queue condition, not a hardware contention experiment.
 
-\subsection{Planned controlled evaluation}
-After authorization for bounded fault injection, each condition will use
-randomized or balanced baseline, fault, and recovery trials. The fault label
-will be confirmed using telemetry independent of the diagnostic input where
-possible. Development trials will calibrate the rules and held-out conditions
-will be used for evaluation. Planned faults include isolated storage read
-contention, application-level remote-read delay, CPU contention during
-deserialization, capped memory pressure, pageable versus pinned host memory,
-host-to-device delay, concurrent inference queueing, and selected combined
-conditions. No such inference fault has been run in the current study.
+\subsection{Preliminary controlled observations}
+For Qwen2.5-0.5B, paired burst-minus-baseline queue wait was +9.617 ms median
+(MAD 0.087 ms, range +9.531--+9.984 ms) across five block medians. The
+corresponding CUDA-event execution difference was +0.050 ms (MAD 0.039 ms,
+range -0.233--+0.155 ms). For Qwen2.5-7B, paired queue-wait difference was
++11.853 ms (MAD 0.116 ms, range +11.572--+11.970 ms), while the CUDA-event
+difference was +0.138 ms (MAD 0.066 ms, range -0.254--+2.214 ms). Each burst
+block independently verified one request arriving while another was in flight;
+the spaced baseline and recovery blocks showed no overlap. Recovery queue wait
+was near the baseline distribution for both models. This supports localization
+of the known application queue delay and does not support a GPU-execution
+bottleneck.
+
+Three CogVideoX-2B generations each produced 49 frames. Generation time was
+84.851/0.121/84.665--84.972 s median/MAD/range; peak allocated GPU memory
+ranged from 19,783,726,080 to 19,784,375,808 bytes. Readiness ranged from
+29.028 to 110.642 s and host-to-device CUDA-event interval from 7.073 to
+81.568 s. Attached model cache state is unknown, so no storage or PCIe
+explanation is assigned. Identical output hashes reflect the fixed prompt and
+seed and do not establish output diversity or quality.
+
+Previously completed bounded pilots also include local-ext4 application read
+delay, same-device direct-read contention, CPU contention, a 4 GiB resident
+allocation without observed memory pressure, and pageable/pinned H2D controls.
+Independent process I/O, device sectors, helper CPU time, memory PSI/events,
+and CUDA events confirm delivery or delimit the inference. These are
+development/pilot observations, not held-out diagnostic evaluation. The guest
+did not enter memory pressure during the 4 GiB allocation.
 
 The comparisons will include phase-timing-only and independent-threshold
 baselines. Planned metrics are precision, recall, F1, false-positive rate,
@@ -170,12 +195,13 @@ alongside all failures and exclusions. No diagnostic accuracy or overhead
 result is available yet.
 
 \section{Limitations}
-The inference rules remain an unevaluated prototype. Current runs do not
-include aligned time-series telemetry for every storage, CPU, memory, CUDA,
-GPU utilization, and lifecycle signal. Guest-side virtiofs observability does
+The inference rules have one controlled queue-localization case but no held-out
+accuracy evaluation. Current runs do not include aligned time-series telemetry
+for every storage, CPU, memory, CUDA, GPU utilization, and lifecycle signal.
+Guest-side virtiofs observability does
 not reveal host cache state or physical request latency. One guest-visible
-NUMA node limits NUMA-placement claims. Single-run video measurements do not
-establish a distribution. CUDA-event intervals do not establish physical link
+NUMA node limits NUMA-placement claims. Three fixed-seed video runs do not
+characterize prompt, seed, model, or host diversity. CUDA-event intervals do not establish physical link
 traffic, and no snapshot/restore or compile-cache evaluation is reported.
 
 \section{Reproducibility and Research Status}

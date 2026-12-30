@@ -17,19 +17,23 @@ outside the GPU, and downstream idle time alone cannot establish the cause.
 - RQ3: What are the diagnostic coverage, false-positive rate, detection latency
   and performance overhead, including when the engine should abstain?
 
-## Draft abstract (methods and objectives only)
+## Draft abstract (preliminary evidence)
 
 We investigate lightweight, evidence-driven diagnosis of data movement in GPU
-training and model-loading workloads. Datapath Doctor combines input-path
-telemetry and rule-based correlation with a reproducible phase-instrumentation
-and experiment-evidence framework for checkpoint loading. The existing training
-implementation has been evaluated in two controlled A100 scenarios involving
-localhost HTTP delay and attached-filesystem contention. The planned inference
-evaluation will distinguish storage reads, deserialization and accelerator
-transfers, quantify the accuracy and overhead of the resulting diagnoses, and
-characterize cases in which measurements are insufficient to identify a cause.
-Results for the inference evaluation remain to be collected. No performance
-improvement, cross-platform support or production deployment is claimed here.
+training, model startup and inference workloads. Datapath Doctor combines
+input-path telemetry and rule-based correlation with phase instrumentation,
+independent subsystem evidence, and explicit abstention when telemetry is
+unavailable. On one virtualized A100 guest, a controlled single-worker queue
+experiment with public Qwen2.5-0.5B and Qwen2.5-7B models added 9.617 ms and
+11.853 ms median paired queue wait under two-client bursts, respectively;
+CUDA-event execution remained similar to baseline. Three CogVideoX-2B runs
+completed with generation intervals near 84.85 s, while readiness and transfer
+intervals varied widely under unknown attached-cache conditions. Storage
+contention and a 4 GiB allocation without observed memory pressure did not
+support their corresponding root-cause diagnoses. These results establish
+controlled measurement and one application-queue localization case, not
+general diagnostic accuracy. Held-out evaluation, combined-fault localization
+and paired instrumentation-overhead measurement remain incomplete.
 
 ## Draft system design and methodology (verified implementation only)
 
@@ -55,7 +59,10 @@ healthy development observations per metric, marks unavailable signals
 explicitly, and requires an elevated phase plus corroborating subsystem
 evidence before emitting a root-cause candidate. An unsupported subsystem
 causes abstention; a slow lifecycle interval without localization remains a
-symptom. The rule prototype has not been evaluated against real fault labels.
+symptom. The queueing rule accepts timestamp-reconstructed outstanding
+requests as occupancy evidence. It has been exercised against a controlled
+application-queue condition, but the other subsystem rules and overall
+diagnostic accuracy remain unevaluated against held-out fault labels.
 
 On the A100 guest, ext4 task I/O counters and mincore agreed for a dedicated
 file after per-file cache advice and a subsequent warm read. On virtiofs,
@@ -65,14 +72,15 @@ tracepoint set was exposed. Accordingly, cache state for attached storage is
 unknown. The guest cannot establish host-side virtiofs cache state or physical
 remote request latency, so those signals are excluded from causal claims.
 
-The scientific evaluation will use randomized or balanced baseline, fault and
-recovery trials, independent subsystem telemetry, and a held-out condition
-set. The inference comparison will include phase-timing-only and
-independent-threshold baselines. Planned outcomes are precision, recall, F1,
-false-positive rate, top-k localization, abstention, detection latency and
-paired instrumentation overhead, with uncertainty intervals. No such
-diagnostic metrics are reported until intervention trials are authorized,
-completed and independently verified.
+Completed cohorts use balanced baseline, fault/burst and recovery blocks where
+appropriate, with independent evidence such as helper process I/O, device
+sectors, memory PSI/events, request enqueue/completion timestamps and CUDA
+events. The queue analysis reports paired block differences and full ranges.
+The full inference comparison still requires a frozen development set,
+held-out conditions, phase-timing-only and independent-threshold baselines,
+precision, recall, F1, false-positive rate, top-$k$ localization, abstention,
+detection latency, and paired instrumentation overhead. These diagnostic
+metrics are not yet reported.
 
 ## Outline
 
@@ -90,7 +98,9 @@ completed and independently verified.
    recovery, instrumentation overhead, timing-only/threshold baselines,
    held-out thresholds and uncertainty.
 5. Training results: existing archived data below, then fresh replication.
-6. Inference results: to be filled from real evidence after I01 onward.
+6. Inference results: queue localization on 0.5B and 7B, storage and memory
+   negative/unsupported evidence, repeated video feasibility, then held-out
+   cross-layer evaluation when completed.
 7. Limitations and threats to validity: nonrepresentative explicit-read loader,
    cache variability, phase overlap, hardware and workload diversity, ground
    truth, instrumentation perturbation, no native NFS/RDMA or production claim

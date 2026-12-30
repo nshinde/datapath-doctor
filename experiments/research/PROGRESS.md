@@ -338,6 +338,11 @@ has been performed.
 
 ## Replacement A100 continuation (2026-12-29)
 
+This section records the replacement instance's continuation and supersedes
+the earlier "idle after storage" checkpoint below. At the current committed
+source revision, local tests pass 187 with 2 skips and the A100 suite passes
+189; the instance remains available and is not being terminated.
+
 - Repeated the storage-contention experiment in five balanced blocks with
   file-scoped `POSIX_FADV_DONTNEED` on the model weights before each trial.
   Task `read_bytes` confirmed that each model-load phase read the full
@@ -401,3 +406,39 @@ has been performed.
   the one slower event observation. Raw results and analysis are in persistent
   `runs/inference-queue/18e2ea71db6347deaa350e49a6ef6672/`; analysis SHA-256 is
   `aa341f2885848fbe7c9b9d0db494845a168d4ee0f1b0d03482ebab3d7dbb9636`.
+- Repeated CogVideoX-2B generation three times (49 frames, 50 steps, seed 42).
+  All three manifest schemas and referenced artifact hashes validated; each
+  output the same 419,799-byte MP4 digest. Generation wall-time
+  median/MAD/range was 84.851/0.121/84.665–84.972 s; CUDA-event generation
+  interval was 84.850/0.121/84.665–84.971 s. Model-ready time ranged
+  29.028–110.642 s and host-to-device event interval 7.073–81.568 s, with
+  cache state unknown; no storage/PCIe cause is inferred. Peak allocated GPU
+  memory ranged 19,783,726,080–19,784,375,808 B. The repeated runs and MP4s
+  remain in persistent `runs/cogvideox-2b-repeated/`. Per-run hashing of the
+  13.8 GB model tree dominated post-generation finalization on virtiofs; paired
+  instrumentation overhead remains unmeasured. Full ranges and limitations
+  are recorded in `VIDEO_GENERATION.md`.
+- The Qwen2.5-7B ext4 staging proof is preserved in
+  `repro-inputs/model-staging/`. Its two 34-entry checksum inventories compare
+  byte-for-byte; each inventory file has SHA-256
+  `a5a2627c6906cb80820a00f92ca24cbeea3730279b9b97151654e52631f4c8b3`.
+- Final persistent-filesystem manifest audit covered 245/245 run manifests and
+  620 referenced artifacts: all schemas, semantic checks and SHA-256 values
+  validated. The seven failed runs remain present and validly labeled; none
+  were removed from the ledger.
+
+## Current outstanding work
+
+- Combined-bottleneck conditions and independent ground-truth evaluation of
+  simultaneous causes.
+- A frozen development set and held-out healthy/fault/recovery runs; comparison
+  against phase-timing-only and independent-threshold baselines; precision,
+  recall, F1, false-positive rate, top-k localization, abstention, detection
+  latency and paired instrumentation overhead.
+- Real memory pressure under safe, bounded conditions. The 4 GiB process
+  allocation did not create pressure on this 223 GiB-available guest.
+- Broader session lengths, queue arrival patterns and serving implementations;
+  compile-cache and checkpoint/restore evaluation; stronger per-process CPU
+  and GPU/storage telemetry.
+- Systematic related-work verification and manuscript review. No merge to
+  `main`, instance termination, or paper submission has occurred.

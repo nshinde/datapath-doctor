@@ -642,7 +642,7 @@ remain unknown because guest mincore, task `read_bytes`, and block counters do
 not expose a reliable fetch signal there. The initial baseline-calibrated
 inference candidate engine is described in `INFERENCE_DIAGNOSTICS.md`. Small
 five-block held-out evaluations cover single-worker Qwen queueing, CPU
-contention, combined CPU/storage startup and Qwen2.5-0.5B memory pressure on
+contention, combined CPU/storage startup and Qwen2.5-0.5B/7B memory pressure on
 one A100 guest. The CPU/storage holdouts exposed cross-time calibration drift:
 static timing and engine rules had false-positive rates of 0.80 on one 0.5B
 cohort and 1.0 on 7B; a fresh 0.5B cohort reproduced a 0.933 rate. The
@@ -660,6 +660,10 @@ study described below. A separate three-block compile experiment measured
 Qwen2.5-0.5B first-call medians of 24.381 s cold and
 11.303 s warm after verifying reuse of all 195 cache files; this measures one
 forward, not end-to-end serving throughput.
+The 7B memory-pressure replication further showed that a frozen 0.5B memory
+calibration has FPR 1.0 on the larger workload; with five current 7B controls,
+aligned PSI detected 5/5 fault trials while the phase-plus-PSI engine detected
+4/5. The engine did not improve on the simpler signal threshold.
 The same three-block protocol also completed on Qwen2.5-7B: first-call
 medians were 26.908 s cold and 12.357 s warm (paired cold/warm ratio 2.182),
 with verified reuse of 194 cache files. CUDA-event steady-forward medians were
@@ -671,7 +675,9 @@ Five paired 0.5B startup runs also compared the measurement bundle with a
 control path: median paired readiness overhead was 8.75% with a wide -1.23–
 24.53% range; median paired first-token overhead was 1.41% with a
 -14.21–2.30% range. Cache state remained unknown, so these five pairs do not
-establish a stable cost. Full diagnostic-engine overhead is still unmeasured;
+establish a stable cost. A five-pair 7B extension measured +6.28% readiness
+overhead (block-bootstrap interval -14.90–+12.72%) and +0.69% first-token
+overhead (-3.15–+3.10%). Full diagnostic-engine overhead is still unmeasured;
 see `experiments/research/INSTRUMENTATION_OVERHEAD.md`.
 Five paired local-ext4 model-load trials also established model-weight cache
 state immediately before deserialization: cold files were 0% resident and

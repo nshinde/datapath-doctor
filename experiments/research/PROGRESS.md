@@ -839,22 +839,23 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   Prospective paired-analysis SHA-256:
   `09dd0f2c3bd15a0c220e4632cb607841664bb94536c2234843917de51779751f`.
 - Research direction now centers on calibration drift and supported abstention.
-  Preserve both failed static-baseline evaluations. The first drift gate has
-  been evaluated retrospectively and needs a fresh untouched prospective
-  holdout; it must also account for the cost and safety of obtaining
-  contemporaneous healthy controls.
+  Preserve both failed static-baseline evaluations. The drift gate has also
+  been tested on fresh prospective 0.5B and 7B cohorts and abstained on all 25
+  trials in each (zero recall); the next design must improve coverage without
+  reintroducing drift-driven false alarms and must include calibration cost.
 - Additional held-out fault categories and models; broader top-k localization
   and online detection-latency assessment; full diagnostic-engine overhead.
-- Extend memory-pressure severity and model coverage. The first held-out
-  memory cohort matches both simpler baselines, so no incremental engine value
-  is claimed; paired instrumentation overhead remains unmeasured.
+- Extend memory-pressure severity and model coverage. A 7B replication now
+  shows a cross-model false-positive failure and a same-cohort current-control
+  comparison where PSI-only exceeds the phase-plus-PSI engine; no incremental
+  engine value is claimed. Full diagnostic-engine overhead remains unmeasured.
 - Broader session lengths, queue arrival patterns and serving implementations;
   compile-cache sequence-length generalization; stronger per-process CPU
   and GPU/storage telemetry.
 - Systematic related-work verification and manuscript review. No merge to
   `main`, instance termination, or paper submission has occurred.
 - After the current software and documentation updates, the local regression
-  suite passed 230 tests with 2 skipped; the A100-host suite passed 232 tests
+  suite passed 232 tests with 2 skipped; the A100-host suite passed 234 tests
   with third-party pytest plugin autoload disabled for the existing host
   environment. The A100 had no active research process, 0% GPU utilization,
   and 0 MiB GPU memory at the final check.
@@ -886,3 +887,72 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   evaluation `93cdfcaac36476fa69dd6fb6e16f3e5c1bac89f3786ed11f376fb5c519cc73a0`.
   All values matched their sidecars. Final GPU check: A100 0% utilization,
   0 MiB memory; no experiment worker remains active. Instance remains running.
+
+## Qwen2.5-7B memory-pressure generalization
+
+- Parameterized `run_memory_allocation_cohort.py` with a `--model` option,
+  preserving its prior 0.5B default, and added a control-only memory evaluator
+  that fits five healthy controls and scores fault/recovery trials. Commits
+  `5fff496` and `b2c822b` contain these runner/evaluator changes and tests.
+- Ran cohort `0f56a8248da34c2fb3732dca775d49a3` on pinned Qwen2.5-7B revision
+  `d149729398750b98c0af14eb82c78cfe92750796`. Five balanced blocks produced
+  15/15 successful targets and 5/5 verified helper allocations. Bounds were a
+  5 GiB resident helper, 30-second helper lifetime, 60-second target timeout,
+  two fixed target CPUs plus a separate helper CPU, `memory.high=20 GiB`,
+  `memory.max=28 GiB`, and zero swap in a temporary user-systemd scope. No OOM
+  or timeout occurred; the temporary scope and all processes were removed.
+- Model-load median/MAD/range was 17.022/0.380/16.501–17.402 s baseline,
+  19.360/0.173/18.261–19.626 fault, and 16.553/0.258/16.295–17.244 recovery.
+  Paired fault-minus-baseline was +2.445 s (MAD 0.487, range +0.970–+3.125);
+  recovery-minus-baseline was -0.179 s (MAD 0.363, range -0.996–+0.743).
+  Fault-phase PSI increase was +0.164 median (MAD 0.010, range +0.154–+0.196).
+  Baseline and recovery themselves recorded about 4.9k phase-local high events
+  and PSI 0.221–0.248 under the chosen cgroup high watermark; fault trials
+  recorded 20.1k–20.4k events and PSI 0.392–0.421.
+- Frozen 0.5B calibration marked every 7B trial positive (all methods 5 TP,
+  10 FP, 0 TN, 0 FN; F1 0.5, FPR 1.0), confirming cross-model calibration
+  failure. With five randomized 7B baselines used for current calibration,
+  phase-only and evidence engine each scored 4/0/5/1 (F1 0.889, FPR 0,
+  recall 0.8); independent PSI threshold scored 5/0/5/0 (F1 1, FPR 0).
+  Timing/engine block-bootstrap intervals were recall [0.4, 1.0], F1
+  [0.571, 1.0]. This is a control-based treatment evaluation, not an
+  independent holdout, and the conjunction does not beat PSI-only.
+- The cross-model and current-control evaluators validated all 15 parent and
+  child manifests and artifact hashes. Persistent directory:
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-7b/0f56a8248da34c2fb3732dca775d49a3/`.
+  Summary SHA-256 `cb302137b0e89366dd82a4ba87586f417debcbe96418b005ffa1103e2a15e05c`;
+  paired analysis `9b672aeda9fa072db5eb7442cb38af46fd1494629119d5909882d46a6a3e775a`;
+  cross-model evaluation `bd286a2ad65a8f4a78e2a80613f0389a22186abf0fa4c6bc8572be035a019e6a`;
+  current-control evaluation `9681e365b8abf9f54b3020326a3cb3e7c58c294c726e03b7880733c7b0e9eb88`.
+- Full suites after the evaluator change: local 232 passed, 2 skipped; A100
+  234 passed with system pytest plugin autoload disabled. Final check: GPU 0%,
+  0 MiB; no research process or temporary scope remains. Instance is still
+  running and was not terminated.
+
+## Qwen2.5-7B instrumentation-overhead extension
+
+- Ran five randomized instrumented/control pairs with the startup runner on
+  pinned Qwen2.5-7B revision `d149729398750b98c0af14eb82c78cfe92750796`.
+  All ten trials completed, and all ten child manifests, referenced artifacts,
+  and trial-log hashes validated. Cache state remains unknown.
+- Readiness was 16.779/0.345/16.434–20.144 s control and
+  17.832/0.690/16.885–18.524 s instrumented (median/MAD/range). Paired median
+  instrumented-minus-control was +1.053 s (MAD 1.037, range -3.002–+2.090),
+  or +6.28% median percent overhead (MAD 6.44 percentage points, range
+  -14.90–+12.72). Its block-bootstrap 95% intervals were -3.002–+2.090 s and
+  -14.90–+12.72%.
+- First-token latency was 23.749/0.272/23.477–24.754 ms control and
+  23.913/0.157/23.562–24.226 ms instrumented. Paired median was +0.164 ms
+  (MAD 0.566, range -0.780–+0.729), or +0.69% (MAD 2.41 percentage points,
+  range -3.15–+3.10). Bootstrap 95% intervals were -0.780–+0.729 ms and
+  -3.15–+3.10%. Both intervals span zero; five pairs do not support a stable
+  cost estimate. Full diagnostic-engine overhead remains unmeasured.
+- Added and tested `analyze_instrumentation_overhead.py` for deterministic
+  block-bootstrap intervals; commit `2369b7b` includes the analysis and test.
+  Persistent directory:
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/instrumentation-overhead-7b/a63aff2a55114b7e9151e1fc92c658e2/`.
+  Cohort SHA-256 `62d2b2d2bd9a14f3b93d382348f0b62653500f0951bbf1309b99c9f425fa531a`;
+  paired analysis `1cb51d253675ebaf507e8741b9ec3ac4ae10e41415b0ae0081fcb885f8f9650e`.
+- After the analysis-tool change, local regression passed 233 tests with 2
+  skipped; the latest A100 suite passed 235 tests with system plugin autoload
+  disabled. GPU is idle at 0% and 0 MiB with no remaining experiment worker.

@@ -63,11 +63,16 @@ practical online policy.
   holdout verifies a 5 GiB resident helper allocation and phase-local kernel
   memory.high events. Timing-only, independent PSI threshold and the engine
   each score 5 TP/0 FP/10 TN/0 FN; perfect-score bootstrap intervals are
-  degenerate, and the engine shows no incremental advantage. A five-pair
+  degenerate, and the engine shows no incremental advantage. The 7B replication
+  had frozen 0.5B-calibrated FPR 1.0 for all methods; five current 7B controls
+  then yielded 5/5 recall for PSI-only and 4/5 for timing and the engine, each
+  with zero false positives. A five-pair
   startup-runner ablation measured median paired readiness
   overhead of 8.75% (range -1.23–24.53%) and first-token overhead of 1.41%
   (range -14.21–2.30%); cache state remained unknown and the spread prevents a
-  stable-cost claim. Full diagnostic-engine overhead remains unmeasured. On a
+  stable-cost claim. A five-pair 7B replication measured +6.28% readiness and
+  +0.69% first-token median overhead, with bootstrap intervals spanning zero
+  (-14.90–+12.72% and -3.15–+3.10%). Full diagnostic-engine overhead remains unmeasured. On a
   three-block
   Qwen2.5-0.5B TorchInductor cache experiment, first-call median fell from
   24.381 s cold to 11.303 s warm, with all 195 cached files reused by hash;
@@ -183,8 +188,9 @@ request-level precision, recall, F1, FPR, top-1 queue localization, abstention,
 and block-bootstrap intervals. The queue-only metrics do not establish overall
 diagnostic accuracy: the held-out set has five positives, one model, one guest,
 and one application FIFO, and a simple independent threshold matches the
-engine. Additional fault categories, instrumentation overhead, and broader
-generalization remain to be evaluated.
+engine. Broader fault categories and model/serving generalization remain to be
+evaluated; full online diagnostic-engine overhead and detection latency remain
+unmeasured.
 
 ## Outline
 

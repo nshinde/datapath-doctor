@@ -175,3 +175,14 @@ external calibration still yielded FPR 1.0 for engine and phase timing; the
 health gate abstained on every trial. The results preserve the contrast
 between a useful within-cohort timing signal and the absence of consistent
 incremental value from subsystem corroboration.
+
+The Qwen2.5-7B memory-pressure replication also exposes model-size calibration
+drift. Applying the frozen 0.5B memory calibration produced FPR 1.0 for phase
+timing, aligned PSI threshold, and engine because all five 7B baseline and
+five recovery trials already exceeded the smaller-model bands. Recalibrating
+from the five randomized 7B baselines and scoring fault/recovery trials gave
+the independent PSI threshold 5/0/5/0, while timing-only and the engine each
+gave 4/0/5/1. The conjunction did not improve over the directly aligned PSI
+signal. This same-cohort control calibration is not an independent held-out
+estimate; it shows that supported subsystem evidence can be more informative
+than a conjunction when the large-model phase signal misses a verified fault.

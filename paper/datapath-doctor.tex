@@ -55,10 +55,14 @@ reduced false positives to zero on two retrospective holds and a fresh 0.5B
 holdout by abstaining on all trials, including all injected cases; recall was
 zero. Using five contemporaneous healthy controls restored 10 TP, 0 FP, 10
 TN, and 0 FN on the fresh 0.5B study, but phase timing alone matched the
-evidence engine; on 7B, the engine recalled only three of ten injected CPU
-cases while timing-only recalled all ten. This demonstrates both a
-safety-coverage tradeoff and a cross-model limit rather than consistent
-incremental localization. A paired five-block
+evidence engine. On the earlier 7B CPU/storage study, the engine recalled
+three of ten CPU cases; a fresh prospective 7B cohort raised this to nine of
+ten while timing-only recalled all ten. In a 7B memory-pressure replication,
+frozen 0.5B calibration gave all methods FPR 1.0. Current 7B controls yielded
+5/5 recall for an aligned-PSI threshold and 4/5 for the phase-plus-PSI engine,
+with no false positives. These results show both a safety-coverage tradeoff
+and model-size calibration drift, not consistent incremental localization.
+A paired five-block
 startup-runner ablation is reported, but does not measure full diagnostic-
 engine overhead.
 \end{abstract}
@@ -218,6 +222,20 @@ and CUDA events confirm delivery or delimit the inference. These are
 development/pilot observations, not held-out diagnostic evaluation. The guest
 did not enter memory pressure during the 4 GiB allocation.
 
+A separate Qwen2.5-7B five-block memory cohort used a 5 GiB resident helper
+inside a user-systemd cgroup with a 20 GiB high watermark, 28 GiB maximum and
+zero swap. All five fault helpers reached their allocation target, and all
+five model-load phases recorded 20,115--20,444 \texttt{memory.high} events.
+The same limit produced baseline PSI fractions of 0.221--0.248 and 4,892--4,903 events,
+so the control state itself differs from the smaller model's development
+calibration. Frozen 0.5B calibration gave all methods 5 TP, 10 FP, 0 TN and
+0 FN on 7B. With five randomized 7B baselines for current-control fitting,
+phase timing and the evidence engine each scored 4/0/5/1, while an independent
+aligned-PSI threshold scored 5/0/5/0. Timing/engine bootstrap 95\% recall
+intervals were 0.4--1.0 and F1 intervals 0.571--1.0. This within-cohort
+control evaluation is not an independent holdout; it shows both model-size
+calibration failure and a missed treatment from the phase-and-PSI conjunction.
+
 In the corrected five-block combined CPU/storage startup cohort, the storage
 helper delivered 512 MiB in each of ten storage-containing trials and the CPU
 helper independently consumed a median 17.36 s of CPU time in each of ten
@@ -281,6 +299,14 @@ accuracy. A separate five-pair startup-runner ablation measured readiness and
 first-token measurement-bundle overhead, but broad paired ranges and unknown
 cache states prevent a stable-cost claim. Full online diagnostic-engine
 overhead and detection latency remain unmeasured.
+
+The same paired ablation was repeated on Qwen2.5-7B. Readiness paired median
+overhead was 6.28%, with a five-block percentile-bootstrap 95\% interval of
+-14.90--+12.72%; first-token paired median overhead was 0.69%, with interval
+-3.15--+3.10%. The corresponding paired time differences were +1.053 s
+(range -3.002--+2.090) and +0.164 ms (range -0.780--+0.729). Both intervals
+span zero and remain broad. These results measure the startup telemetry bundle
+and do not quantify complete diagnostic-engine cost.
 
 A later balanced Qwen2.5-0.5B combined CPU/storage holdout tested calibration
 transport across time on the same A100. All 25 target starts completed, and

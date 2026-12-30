@@ -61,6 +61,53 @@ records and logs are under
 This measures the startup runner's instrumentation bundle only. It does not
 measure full online diagnostic-engine overhead or detection latency.
 
+## Qwen2.5-7B A100 result
+
+Five randomized instrumented/control pairs completed on pinned Qwen2.5-7B
+revision `d149729398750b98c0af14eb82c78cfe92750796`. All ten child manifests
+and their referenced artifacts validated, and all trial-log hashes matched.
+Cache state remained unknown. Model-ready elapsed time was 16.779 s (MAD
+0.345, range 16.434–20.144) in control and 17.832 s (MAD 0.690, range
+16.885–18.524) with instrumentation. Paired instrumented-minus-control was
++1.053 s (MAD 1.037, range -3.002–+2.090), or +6.28% median paired overhead
+(MAD 6.44 percentage points, range -14.90–+12.72%). The paired median's
+block-bootstrap 95% interval was -3.002–+2.090 s (-14.90–+12.72%).
+
+First-token latency was 23.749 ms (MAD 0.272, range 23.477–24.754) in control
+and 23.913 ms (MAD 0.157, range 23.562–24.226) with instrumentation. Paired
+difference was +0.164 ms (MAD 0.566, range -0.780–+0.729), or +0.69% median
+paired overhead (MAD 2.41 percentage points, range -3.15–+3.10%). The
+block-bootstrap 95% interval was -0.780–+0.729 ms (-3.15–+3.10%). With five
+pairs, both intervals span zero and remain too wide for a precise cost claim.
+This tests the startup measurement bundle only, not the complete serving
+diagnostic engine.
+
+The 7B paired workload can be reproduced with:
+
+```bash
+PYTHONPATH=src python experiments/research/run_instrumentation_overhead_cohort.py \
+  --model-dir /home/ubuntu/inference-research/models/Qwen2.5-7B \
+  --model Qwen/Qwen2.5-7B \
+  --model-revision d149729398750b98c0af14eb82c78cfe92750796 \
+  --repetitions 5 --seed 73027 --trial-timeout-s 180 \
+  --budget-authorization "user-authorized paired 7B instrumentation overhead evaluation" \
+  --output-root /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/instrumentation-overhead-7b
+```
+
+The deterministic analysis is generated from the cohort summary with:
+
+```bash
+PYTHONPATH=src python experiments/research/analyze_instrumentation_overhead.py \
+  --summary /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/instrumentation-overhead-7b/a63aff2a55114b7e9151e1fc92c658e2/cohort-summary.json \
+  --output /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/instrumentation-overhead-7b/a63aff2a55114b7e9151e1fc92c658e2/paired-analysis.json
+```
+
+The cohort summary SHA-256 is
+`62d2b2d2bd9a14f3b93d382348f0b62653500f0951bbf1309b99c9f425fa531a`; paired
+analysis SHA-256 is
+`1cb51d253675ebaf507e8741b9ec3ac4ae10e41415b0ae0081fcb885f8f9650e`. Both
+have matching sidecars on the persistent filesystem.
+
 ## Reproduction
 
 ```bash

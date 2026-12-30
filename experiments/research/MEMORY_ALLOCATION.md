@@ -186,3 +186,86 @@ instrumentation overhead were not measured. Evaluation SHA-256 is
 `60164d3477829256d24ebc6cb9235111acc71d48e295a667be8a5f67bc62eb74`;
 distribution analysis SHA-256 is
 `13ef75443a40056e08650f582514b0e3ea9aafbbafda34926421c246bab1ddf1`.
+
+## Qwen2.5-7B cross-model and current-control evaluation
+
+The runner now accepts `--model` while preserving Qwen2.5-0.5B as its default.
+A five-block 7B cohort used model revision
+`d149729398750b98c0af14eb82c78cfe92750796`, a 5 GiB helper allocation,
+`memory.high=20 GiB`, `memory.max=28 GiB`, and zero swap in a temporary user
+systemd scope. Target and helper were isolated to separate CPUs; model-load
+and helper limits remained 60 and 30 seconds. All 15 runs completed without
+OOM or timeout, and the helper reached 5,384,286,208–5,384,318,976 resident
+bytes in every fault trial. Phase-local `memory.high` deltas were 20,115–
+20,444 in faults. The same cgroup also produced 4,892–4,903 high events in
+baseline and recovery; phase-local PSI was 0.221–0.248 in controls and
+0.392–0.421 under fault. The fixed cgroup limit therefore creates a measurable
+baseline memory condition for this larger model.
+
+Model-load median/MAD/range was 17.022/0.380/16.501–17.402 s at baseline,
+19.360/0.173/18.261–19.626 s under fault, and
+16.553/0.258/16.295–17.244 s in recovery. Paired fault-minus-baseline was
++2.445 s (MAD 0.487, range +0.970–+3.125); recovery-minus-baseline was
+-0.179 s (MAD 0.363, range -0.996–+0.743). Fault PSI increased by a paired
+median 0.164 (MAD 0.010, range 0.154–0.196); recovery-minus-baseline median
+was -0.003 (MAD 0.009, range -0.021–+0.024).
+
+Applying the frozen 0.5B development calibration to all 15 7B runs marked all
+five injected positives and all ten baseline/recovery trials positive for
+phase timing, independent PSI threshold, and the engine (5 TP, 10 FP, 0 TN,
+0 FN; F1 0.5, FPR 1.0 for each). This is a cross-model calibration transfer
+failure: the 7B controls already exceed the smaller-model bands.
+
+In a separate control-only analysis, the five randomized 7B baselines fit
+current phase/PSI bands and the ten fault/recovery trials were scored. Phase
+timing and the evidence engine each scored 4 TP, 0 FP, 5 TN, 1 FN (F1 0.889,
+FPR 0, recall 0.8, top-1 0.8 for the engine). The independent PSI threshold
+scored 5/0/5/0 (F1 1, FPR 0). Block-bootstrap 95% intervals for timing and
+engine were recall [0.4, 1.0] and F1 [0.571, 1.0]; PSI intervals were
+degenerate at 1.0. This is a control-based treatment evaluation rather than
+an independent held-out cohort. With this small sample, the phase-and-PSI
+conjunction misses one treatment and does not improve on the single aligned
+PSI threshold.
+
+The 7B cohort can be reproduced from the clean research checkout with the
+following bounded scope. It keeps the helper and model in the same 20/28 GiB
+scope and writes raw output to persistent storage:
+
+```bash
+systemd-run --user --scope --collect \
+  -p MemoryHigh=21474836480 -p MemoryMax=30064771072 -p MemorySwapMax=0 \
+  env PYTHONPATH=src /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
+  experiments/research/run_memory_allocation_cohort.py \
+  --model-dir /home/ubuntu/inference-research/models/Qwen2.5-7B \
+  --model Qwen/Qwen2.5-7B \
+  --model-revision d149729398750b98c0af14eb82c78cfe92750796 \
+  --model-python /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
+  --repetitions 5 --seed 8129 \
+  --memory-high-bytes 21474836480 --memory-max-bytes 30064771072 \
+  --memory-swap-max-bytes 0 \
+  --budget-authorization "user-authorized bounded 7B memory-pressure cohort" \
+  --output-root /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-7b
+```
+
+The cross-model evaluator uses the pinned 0.5B development cohort. The
+`--current-controls` mode instead fits only the five 7B baseline trials and
+scores the fault/recovery trials, and is not an independent holdout:
+
+```bash
+PYTHONPATH=src /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
+  experiments/research/memory_pressure_evaluation.py \
+  --current-controls /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-7b/<cohort-id> \
+  --output /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-7b/<cohort-id>/evaluation-current-controls.json
+```
+
+For the cross-model transfer comparison, use `--development` with the pinned
+0.5B memory development cohort and `--holdout` with the 7B cohort directory.
+
+Persistent cohort directory:
+`/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-7b/0f56a8248da34c2fb3732dca775d49a3/`.
+Summary SHA-256 `cb302137b0e89366dd82a4ba87586f417debcbe96418b005ffa1103e2a15e05c`;
+paired analysis `9b672aeda9fa072db5eb7442cb38af46fd1494629119d5909882d46a6a3e775a`;
+cross-model evaluation `bd286a2ad65a8f4a78e2a80613f0389a22186abf0fa4c6bc8572be035a019e6a`;
+current-control evaluation `9681e365b8abf9f54b3020326a3cb3e7c58c294c726e03b7880733c7b0e9eb88`.
+Each JSON output has a matching SHA-256 sidecar; the evaluator validated all
+parent and child manifests and referenced artifacts.

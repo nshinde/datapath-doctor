@@ -658,6 +658,8 @@ The process-bounded memory-allocation cohort and separate PSI/cgroup pressure
 criteria are documented in `experiments/research/MEMORY_ALLOCATION.md`.
 The bounded two-client FIFO inference queue cohort and its CUDA-event timing
 boundaries are documented in `experiments/research/INFERENCE_QUEUE.md`.
+Combined CPU and storage helper limits, isolation, cleanup and independent
+delivery checks are documented in `experiments/research/COMBINED_CONTENTION.md`.
 
 ## Development
 

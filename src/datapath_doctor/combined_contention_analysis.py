@@ -54,6 +54,15 @@ def _cpu_signals(child_raw):
     return signals
 
 
+def cohort_limitations(model_name: str) -> list[str]:
+    return [
+        f"One A100 guest and one {model_name} startup workload; five randomized blocks.",
+        "The storage helper reads the guest root ext4 device, not the attached virtiofs path.",
+        "CPU helper delivery is verified, but system-wide CPU PSI cannot attribute pressure to the model process.",
+        "Same-cohort rule outcomes are exploratory and do not estimate held-out accuracy.",
+    ]
+
+
 def analyze_cohort(cohort_dir: Path):
     cohort_dir = Path(cohort_dir)
     summary_path = cohort_dir / "cohort-summary.json"
@@ -61,6 +70,7 @@ def analyze_cohort(cohort_dir: Path):
     expected_digest = summary_digest_path.read_text(encoding="utf-8").split()[0]
     if sha256_file(summary_path) != expected_digest:
         raise ValueError("cohort summary checksum mismatch")
+    cohort_summary = json.loads(summary_path.read_text(encoding="utf-8"))
     source_root = Path(__file__).resolve().parents[2]
     schema_path = source_root / "experiments/research/experiment-record.schema.json"
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
@@ -121,6 +131,7 @@ def analyze_cohort(cohort_dir: Path):
     if set(block_values) != {1, 2, 3, 4, 5} or len(seen) != 25:
         raise ValueError("cohort is not five complete balanced blocks")
     effects = paired_effects(block_values)
+    workload = records[0][0]["workload"]
     baseline_trials = []
     for record, raw, manifest_path in records:
         if raw["condition"] != "baseline":
@@ -161,11 +172,13 @@ def analyze_cohort(cohort_dir: Path):
     if verified_counts != {"storage": 10, "cpu": 10}:
         raise ValueError("expected independent delivery confirmation in all injected trials")
     return {
-        "cohort_id": json.loads(summary_path.read_text(encoding="utf-8"))["cohort_id"],
+        "cohort_id": cohort_summary["cohort_id"],
+        "model": workload["model"],
+        "model_revision": workload["model_provenance"],
         "source_commits": sorted({record["source"]["commit"] for record, _, _ in records}),
         "block_count": 5, "trial_count": len(records), "condition_distributions": condition_summary,
         "paired_block_effects": effects,
-        "development_only_cpu_rule_outcomes": {
+        "same_cohort_cpu_rule_outcomes": {
             "baseline_calibration_trials": len(baseline_trials),
             "fault_trial_classifications": development_diagnostics,
             "interpretation": "exploratory same-cohort application of the current global-PSI corroborator; not held-out accuracy",
@@ -206,12 +219,7 @@ def analyze_cohort(cohort_dir: Path):
         "source_summary_sha256": expected_digest,
         "trial_manifest_sha256": {path.parent.name: sha256_file(path) for _, _, path in records},
         "statistics": "five paired block differences; median, MAD, full range and individual differences; descriptive only",
-        "limitations": [
-            "One A100 guest and one Qwen2.5-0.5B startup workload; development cohort only.",
-            "The storage helper reads the guest root ext4 device, not the attached virtiofs path.",
-            "CPU helper delivery is verified, but system-wide CPU PSI cannot attribute pressure to the model process.",
-            "No held-out diagnostic comparison or calibrated accuracy estimate is produced.",
-        ],
+        "limitations": cohort_limitations(workload["model"]),
     }
 
 

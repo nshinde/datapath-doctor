@@ -4,8 +4,10 @@ from experiments.research.run_combined_contention_cohort import (
     distribution,
     same_filesystem,
     trial_fault_metadata,
+    workload_name,
 )
 from datapath_doctor.combined_contention_analysis import (
+    cohort_limitations,
     distribution as analysis_distribution,
     paired_effects,
 )
@@ -52,6 +54,11 @@ def test_same_filesystem_guard_accepts_paths_on_one_filesystem(tmp_path):
     assert same_filesystem(model, payload)
 
 
+def test_workload_name_tracks_model_size():
+    assert workload_name("Qwen/Qwen2.5-0.5B") == "qwen2_5_0_5b_combined_cpu_storage_startup"
+    assert workload_name("Qwen/Qwen2.5-7B") == "qwen2_5_7b_combined_cpu_storage_startup"
+
+
 def test_paired_effects_calculates_additive_interaction():
     blocks = {
         1: {"baseline": 4.0, "storage": 4.1, "cpu": 4.5, "combined": 4.7, "recovery": 4.0},
@@ -73,3 +80,9 @@ def test_analysis_distribution_ignores_unavailable_signal_values():
     assert analysis_distribution([1, None, 3]) == {
         "count": 2, "median": 2.0, "mad": 1.0, "min": 1.0, "max": 3.0,
     }
+
+
+def test_analysis_limitations_name_the_actual_model():
+    limitations = cohort_limitations("Qwen/Qwen2.5-7B")
+    assert "Qwen/Qwen2.5-7B" in limitations[0]
+    assert any("do not estimate held-out accuracy" in item for item in limitations)

@@ -59,6 +59,11 @@ def same_filesystem(first: Path, second: Path) -> bool:
     return os.stat(first).st_dev == os.stat(second).st_dev
 
 
+def workload_name(model: str) -> str:
+    model_slug = model.rsplit("/", 1)[-1].lower().replace(".", "_").replace("-", "_")
+    return f"{model_slug}_combined_cpu_storage_startup"
+
+
 def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
 
@@ -211,7 +216,7 @@ def run_trial(condition, block, cohort_dir, args, model_args, cpus, storage_cpu,
         "environment": {"os": platform.system(), "architecture": platform.machine(),
                         "hardware": {"cpu_logical_count": os.cpu_count()},
                         "software": {"python": platform.python_version(), "kernel": platform.release()}},
-        "workload": {"name": "qwen_0.5b_combined_cpu_storage_startup", "model": args.model,
+        "workload": {"name": workload_name(args.model), "model": args.model,
                      "model_provenance": args.model_revision,
                      "command": ["python", "experiments/research/run_combined_contention_cohort.py",
                                  "--model-dir", "<local-model-directory>", "--model", args.model,

@@ -95,14 +95,31 @@ localization miss under the available sensor. It is not a held-out metric or
 an estimate of false-negative rate; per-cgroup or per-CPU run-queue evidence
 is a candidate for the next calibration.
 
-For the combined CPU/storage held-out study, a separate no-fault baseline
-runner collected model-load time, process runnable wait, system CPU PSI, and
-process read counters on ten fresh Qwen startup processes pinned to the same
-two CPUs. Model-load median/MAD/range was 4.154/0.035/4.072–4.251 s;
-runnable-wait fraction was 2.150/0.138/1.632–2.306. This current-instance
-baseline freezes the phase and scheduler-wait bands before the proposed
-combined treatment. The 25-trial combined holdout has not been authorized or
-run.
+The 0.5B combined holdout used a separate ten-run no-fault baseline with
+model-load median/MAD/range 4.154/0.035/4.072–4.251 s and runnable-wait
+2.150/0.138/1.632–2.306. Across the 25 held-out trials, the environment
+shifted: baseline-condition medians were 4.338 s and 3.493. Timing-only and
+the engine each scored 10 TP/12 FP/3 TN/0 FN; the scheduler-only threshold
+scored 10 TP/15 FP/0 TN/0 FN. The engine called CPU a root candidate in four
+storage-only and all five recovery trials. This is a held-out false-positive
+failure under calibration drift, not evidence of useful overall localization.
+
+The same balanced protocol was repeated for Qwen2.5-7B with a separate
+ten-run calibration. Its calibration medians were 11.967 s model load and
+14.198 runnable-wait; held-out baseline medians were 15.350 s and 17.873.
+Timing-only, the scheduler threshold, and the engine each scored 10 TP/15
+FP/0 TN/0 FN, and the engine produced a CPU root candidate for every
+condition. Within-block CPU-minus-baseline effects remained consistent on
+both model sizes, while the engine did not transport across the measured
+host-state shift. These two held-out failures are preserved as primary
+results. A drift-aware abstention method must be developed without reusing
+these holdouts, then tested on a fresh cohort.
+
+On both models the helper's CPU-time counter verifies treatment delivery, but
+system-wide CPU PSI moves downward during CPU contention and does not support
+the CPU rule. Per-process scheduler-wait is more responsive within balanced
+blocks, but its absolute calibration also drifts. Do not treat aligned high
+timing plus an out-of-date absolute scheduler threshold as root-cause evidence.
 
 The model-weight cache rule requires both a robust high-outlier `model_load`
 phase and a high robust outlier in process `read_bytes` normalized by total

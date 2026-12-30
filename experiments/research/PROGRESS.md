@@ -700,10 +700,95 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   2.150/0.138/1.632–2.306. All child manifests and log hashes validated.
   Summary SHA-256 is
   `a8779bb2d1e0680c6047c86c8ee06d69c47a78dd598cba3a2224d86c5304cb8d`.
-  The proposed combined evaluation runner is prepared, but no new CPU or
-  storage contention has been injected; explicit authorization is pending.
-- Combined-bottleneck conditions and independent ground-truth evaluation of
-  simultaneous causes.
+- Ran the authorized held-out five-block combined CPU/storage cohort on the
+  same A100 as `bad15442376f41f88d9c32186844b375`. All 25 target starts
+  completed; all 10 CPU helper and 10 direct-read deliveries were independently
+  verified. Each storage trial read 536,870,912 B and advanced the ext4 device
+  counter by 2,978,456 sectors. The 10 CPU helper trials used 17.34 s CPU time
+  median (MAD 0.10, range 16.87–20.66 s). Parent/child manifests, logs, and
+  summary checksum validated. Persistent summary SHA-256:
+  `1566846fde35952920f01b4b5af1b46d6465ccc9d89ffde4cf000ab0894e25c6`.
+- Held-out model-load median/MAD/range was 4.338/0.031/4.307–4.404 s for
+  baseline, 4.362/0.039/4.323–4.428 s for storage, 4.977/0.007/4.970–5.098 s
+  for CPU, 4.985/0.082/4.765–5.069 s combined, and 4.406/0.051/4.355–4.514 s
+  for recovery. Paired CPU-minus-baseline was +0.662 s (MAD 0.023, range
+  +0.582–+0.695); combined-minus-baseline was +0.668 s (MAD 0.093, range
+  +0.362–+0.761); storage-minus-baseline was +0.015 s (MAD 0.009, range
+  -0.050–+0.121). Thus CPU contention affected model load in every block,
+  while this verified storage treatment did not show a consistent delay.
+- The frozen diagnostic comparison revealed baseline drift. Relative to the
+  separate 10-trial development baseline, phase timing scored 10 TP, 12 FP,
+  3 TN, 0 FN (precision 0.455, recall 1.0, F1 0.625, FPR 0.80); the
+  independent scheduler threshold scored 10 TP, 15 FP, 0 TN, 0 FN (precision
+  0.40, recall 1.0, F1 0.571, FPR 1.0). The engine matched phase timing at
+  10 TP, 12 FP, 3 TN, 0 FN, with 1.0 top-1 on the ten CPU-helper-delivery
+  positives and 0.12 root-candidate abstention. It classified all five
+  recovery trials and four storage trials as CPU root-cause candidates.
+  Process runnable-wait in held-out baseline was 3.493 median versus 2.150 in
+  development; the absolute scheduler threshold therefore fired on every
+  held-out negative. This is a held-out false-positive result and shows no
+  incremental diagnostic value over timing-only. The positive label denotes
+  verified helper delivery, not proof that CPU contention caused every
+  individual slowdown. Block-bootstrap 95% intervals for engine F1 were
+  0.571–0.714 and for FPR 0.533–1.0. Evaluation SHA-256:
+  `5123e8c24c6da77772f1d9343039107dc394a6ee2eb0958aaf5f53caa4205277`.
+- A separately reproducible paired-block analysis reports the within-block
+  effects above and preserves all five individual differences. Process
+  runnable-wait CPU-minus-baseline was +2.501 median (MAD 0.052, range
+  +2.257–+2.552), while system CPU PSI changed by -0.0272 (MAD 0.0029,
+  range -0.0301–-0.0220). PSI moves opposite to the injected CPU treatment
+  here; it cannot corroborate the cause. Paired-analysis SHA-256:
+  `a7981abca4274eb44bce4e8b02abcaabd884c45ad7ec9c1250e96ec1c76d7ec1`.
+  Persistent raw data and both analyses remain on the attached filesystem.
+- A second-model Qwen2.5-7B calibration cohort (`02024cb630a84d4985eb972e766cea7b`)
+  completed 10/10 no-fault startup trials at revision
+  `d149729398750b98c0af14eb82c78cfe92750796`. Model-load median/MAD/range was
+  11.967/0.069/11.643–12.038 s; CPU PSI was 0.6002/0.00095/0.5992–0.6120;
+  process runnable-wait fraction was 14.198/0.065/14.107–14.373. All raw
+  records and trial logs validated. Summary SHA-256:
+  `0dd1892afbd9333619645d0b84dc23252bcbe2f7bc47b6643248656b077e3ae8`.
+- Ran five randomized blocks of baseline, storage-only, CPU-only, combined,
+  and recovery Qwen2.5-7B startup trials as cohort
+  `3acd7414cdb24b309640fabd2eb0dcb4`. All 25 target runs completed, and all
+  ten CPU and ten storage helper deliveries verified. Storage helpers each
+  read 536,870,912 B with matching helper `read_bytes`; ext4 device-sector
+  delta was 30,797,168 sectors, including the simultaneous 15.23 GB model
+  read. CPU helper CPU time was 31.86/0.325/29.86–33.08 s. Parent/child
+  manifests and logs validated. Cohort summary SHA-256:
+  `213487744bce12e61c51886f07778f1a4843d08b704ec5cf7009d8682593b279`.
+- Paired model-load median/MAD/range (seconds) was baseline
+  15.350/0.165/15.019–15.516; storage 15.532/0.074/15.156–15.624; CPU
+  22.790/0.071/22.240–23.526; combined 23.029/0.538/22.486–23.620; recovery
+  15.549/0.068/14.969–15.617. CPU-minus-baseline was +7.333 s (MAD 0.112,
+  range +7.221–+8.176); combined-minus-baseline +7.561 s (MAD 0.425, range
+  +7.136–+8.438); storage-minus-baseline +0.126 s (MAD 0.062, range
+  +0.064–+0.439); recovery-minus-baseline +0.034 s (MAD 0.116, range
+  -0.311–+0.570). The CPU effect repeated in all five blocks; the direct-read
+  treatment had a small positive paired effect, much smaller than CPU
+  contention. System CPU PSI fell by 0.232 (MAD 0.0059) for CPU versus
+  baseline; runnable-wait rose by 1.030 (MAD 0.148). PSI again moved opposite
+  to the injected CPU treatment.
+- The separate 10-run baseline did not transport across time: the five
+  held-out baseline model-load median was 15.350 s versus 11.967 s in
+  calibration; runnable-wait medians were 17.873 versus 14.198. Frozen
+  phase-timing-only, scheduler-threshold, and engine CPU-localization methods
+  each scored 10 TP, 15 FP, 0 TN, 0 FN (precision 0.40, recall 1.0, F1 0.571,
+  FPR 1.0). The engine emitted a CPU root-cause candidate in all 25 conditions,
+  including every baseline, storage, and recovery control. Thus top-1 over the
+  ten CPU-helper positives is not evidence of useful localization; this is a
+  held-out failure. The paired randomized treatment contrast is strong, while
+  static cross-time diagnosis is not. Paired analysis SHA-256:
+  `a48a593f0a5ad9cc35dd3ed13f2ab19960a4a3c30e385fda150e214486001032`;
+  evaluation SHA-256:
+  `53d3ee1a8e31f5b83eabb8cdd07ee0eb44d24fd43b909903a5b63d96743c968c`.
+- Recalibrating the same current rule from the five baseline controls within
+  the 7B cohort reduced sensitivity: it produced a CPU root candidate in only
+  one of five CPU-only trials and two of five combined trials; the others were
+  symptoms. This is exploratory same-cohort analysis, not held-out accuracy.
+- Research direction now centers on calibration drift and supported abstention.
+  Preserve both failed static-baseline evaluations. Any drift-aware method
+  requires a fresh untouched holdout and must account for the cost and safety
+  of obtaining contemporaneous healthy controls.
 - Additional held-out fault categories and models; broader top-k localization
   and online detection-latency assessment; full diagnostic-engine overhead.
 - Extend memory-pressure severity and model coverage. The first held-out

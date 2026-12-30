@@ -86,9 +86,9 @@ PYTHONPATH=src python -m datapath_doctor.combined_contention_analysis \
   --output /persistent/runs/combined-contention/db99a790a2414d568d7bbf73c953b1bb/analysis.json
 ```
 
-## Held-out combined study proposal
+## Held-out combined study
 
-This follow-up is prepared but not authorized or run. It uses five randomized
+This follow-up used five randomized
 blocks of the same five conditions on the current A100. Each block contains
 baseline, storage-only, CPU-only, combined CPU/storage, and recovery. The
 existing development cohort remains frozen. A separate ten-run no-fault
@@ -115,9 +115,8 @@ The resource bounds are unchanged from the corrected development cohort:
 - Per-trial manifests, raw counters and logs remain on the attached persistent
   filesystem. Failed and unverified trials remain in the cohort.
 
-The current-instance no-fault baseline work is not fault injection. The 25
-trial held-out cohort still requires explicit user authorization because it
-creates bounded CPU contention and 5 GiB of direct storage reads.
+The current-instance no-fault baseline work is not fault injection. The
+bounded 25-trial cohort was explicitly authorized and completed.
 
 The ten-run current-instance no-fault calibration completed as cohort
 `2e13d1874aa444beb9b24b81e6b932c7`. Model-load median/MAD/range was
@@ -126,6 +125,104 @@ The ten-run current-instance no-fault calibration completed as cohort
 summary SHA-256 is `a8779bb2d1e0680c6047c86c8ee06d69c47a78dd598cba3a2224d86c5304cb8d`.
 `combined_inference_evaluation.py` is ready to compare the held-out CPU-root
 candidate against phase timing and an independent scheduler-wait threshold.
+
+### Held-out result and failure analysis
+
+The held-out cohort is `bad15442376f41f88d9c32186844b375`. All 25 targets
+completed, all ten CPU helper deliveries and ten storage deliveries passed
+independent confirmation, and all parent and child records validated. Each
+storage helper read 536,870,912 B; each reported 536,870,912 process `read_bytes`
+and the ext4 device advanced 2,978,456 sectors. Verified CPU helper CPU time
+was 17.34/0.10/16.87–20.66 s median/MAD/range.
+
+Across the five randomized blocks, model-load median/MAD/range in seconds was
+baseline 4.338/0.031/4.307–4.404, storage 4.362/0.039/4.323–4.428, CPU
+4.977/0.007/4.970–5.098, combined 4.985/0.082/4.765–5.069, and recovery
+4.406/0.051/4.355–4.514. Paired effects were CPU-baseline +0.662 s
+(MAD 0.023, range +0.582–+0.695), combined-baseline +0.668 s (MAD 0.093,
+range +0.362–+0.761), storage-baseline +0.015 s (MAD 0.009,
+range -0.050–+0.121), and recovery-baseline +0.048 s (MAD 0.007,
+range +0.003–+0.175). The observed storage treatment did not slow startup
+consistently. Process runnable-wait CPU-minus-baseline was +2.501 (MAD 0.052,
+range +2.257–+2.552); system CPU PSI instead decreased by 0.0272 (MAD
+0.0029, range 0.0220–0.0301).
+
+The frozen external-baseline evaluation scored timing-only and the engine at
+10 TP, 12 FP, 3 TN, 0 FN (precision 0.455, recall 1.0, F1 0.625, FPR 0.80).
+The scheduler-only threshold scored 10 TP, 15 FP, 0 TN, 0 FN (precision 0.40,
+F1 0.571, FPR 1.0). The engine's top-1 CPU localization was 1.0 among ten
+verified CPU-helper positives, but it labeled all five recovery runs and four
+storage-only runs as CPU root-cause candidates. This is not useful overall
+localization and the engine showed no improvement over timing-only. The
+separate held-out baseline's process runnable-wait median (3.493) exceeded the
+development baseline median (2.150), causing drift-related false positives.
+The independently verified helper-delivery label proves intervention
+delivery, not that each positive-labeled trial was causally slowed.
+
+Raw results, evaluation, and paired analysis remain on persistent storage in
+`runs/combined-contention-holdout/bad15442376f41f88d9c32186844b375/`.
+Summary SHA-256 is `1566846fde35952920f01b4b5af1b46d6465ccc9d89ffde4cf000ab0894e25c6`;
+evaluation SHA-256 is `5123e8c24c6da77772f1d9343039107dc394a6ee2eb0958aaf5f53caa4205277`;
+paired analysis SHA-256 is
+`a7981abca4274eb44bce4e8b02abcaabd884c45ad7ec9c1250e96ec1c76d7ec1`.
+Treat this as the primary held-out result. Any drift-aware rule revision must
+be evaluated on a new untouched cohort.
+
+## Qwen2.5-7B replication
+
+The same randomized, bounded protocol ran on Qwen2.5-7B revision
+`d149729398750b98c0af14eb82c78cfe92750796`, cohort
+`3acd7414cdb24b309640fabd2eb0dcb4`. A separate ten-trial no-fault cohort
+completed first. All 25 holdout targets completed, and all ten CPU and ten
+storage helper deliveries were independently confirmed. The storage helper
+read 536,870,912 B in every treated trial. Its root-device sector counter
+includes the simultaneous 15.23 GB target model read, so the helper's own
+process `read_bytes` and completed byte count are the direct evidence of its
+delivery. CPU helpers used 31.86/0.325/29.86–33.08 s CPU time
+median/MAD/range.
+
+Model-load time in seconds, median/MAD/range, was baseline
+15.350/0.165/15.019–15.516; storage-only 15.532/0.074/15.156–15.624; CPU-only
+22.790/0.071/22.240–23.526; combined 23.029/0.538/22.486–23.620; recovery
+15.549/0.068/14.969–15.617. Paired CPU-minus-baseline was +7.333 s (MAD
+0.112, range +7.221–+8.176), combined-minus-baseline +7.561 s (MAD 0.425,
+range +7.136–+8.438), storage-minus-baseline +0.126 s (MAD 0.062, range
++0.064–+0.439), and recovery-minus-baseline +0.034 s (MAD 0.116, range
+-0.311–+0.570). The CPU effect repeats in all five blocks. Storage shows a
+small positive paired shift here; it is much smaller than the CPU effect.
+The CPU helper increased process runnable-wait by 1.030 (MAD 0.148), while
+system CPU PSI decreased by 0.232 (MAD 0.0059), so system-wide PSI again moved
+opposite to injected CPU contention.
+
+If the current CPU rule is recalibrated from the five baseline controls inside
+this cohort, it returns a root-cause candidate for only one of five CPU-only
+trials and two of five combined trials; the remaining injected conditions are
+symptoms. This same-cohort result is exploratory, not held-out accuracy. It
+shows the other failure mode: calibration on current controls reduces false
+positives but system-wide PSI prevents adequate CPU localization.
+
+Static calibration did not transport across time. Ten separate no-fault 7B
+trials had model-load median 11.967 s and runnable-wait median 14.198; the
+five held-out baselines were 15.350 s and 17.873. Frozen timing-only,
+scheduler-threshold, and engine CPU rules each scored 10 TP, 15 FP, 0 TN, 0 FN
+(precision 0.40, recall 1.0, F1 0.571, FPR 1.0). The engine called CPU a root
+candidate in all 25 conditions, including every healthy baseline, storage-only,
+and recovery trial. Top-1 localization across only CPU-helper positives is
+therefore misleading. This is a second held-out failure, on a second model
+size. The randomized paired effects establish repeatable treatment association
+on these workloads, but the current static diagnostic engine is not reliable
+under the observed calibration drift.
+
+Persistent summary SHA-256 is
+`213487744bce12e61c51886f07778f1a4843d08b704ec5cf7009d8682593b279`, paired
+analysis SHA-256 is
+`a48a593f0a5ad9cc35dd3ed13f2ab19960a4a3c30e385fda150e214486001032`, and
+evaluation SHA-256 is
+`53d3ee1a8e31f5b83eabb8cdd07ee0eb44d24fd43b909903a5b63d96743c968c`. All
+raw trial evidence is stored under `runs/combined-contention-7b/` on the
+persistent research filesystem. Analysis metadata is generated using the
+model identity and records that this paired analysis is exploratory rather
+than a held-out accuracy estimate.
 
 ## Preserved setup-mismatch cohort
 

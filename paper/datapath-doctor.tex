@@ -43,8 +43,16 @@ experiments on Qwen2.5-0.5B and 7B localized cold-read effects to model-load
 time, with paired median penalties of 0.553 s and 4.333 s. In a separate
 0.5B cache holdout, phase timing, a normalized-read threshold, and the engine
 each scored 5 TP/0 FP/5 TN/0 FN; the engine showed no incremental advantage.
-A paired five-block startup-runner ablation is reported, but does not measure
-full diagnostic-engine overhead.
+A later balanced combined CPU/storage holdout exposed baseline drift: the
+evidence engine matched phase timing at 10 TP, 12 FP, 3 TN, and 0 FN, for an
+FPR of 0.80, while the scheduler-only comparator had an FPR of 1.0. The
+positive localization rate therefore does not imply useful overall accuracy.
+Within-block controls showed a consistent CPU-associated model-load increase,
+and storage-only direct reads showed only a small paired increase. A second
+Qwen2.5-7B holdout produced an FPR of 1.0 for timing-only, scheduler-only, and
+engine methods under further baseline drift. A paired five-block
+startup-runner ablation is reported, but does not measure full diagnostic-
+engine overhead.
 \end{abstract}
 
 \section{Introduction}
@@ -266,6 +274,55 @@ first-token measurement-bundle overhead, but broad paired ranges and unknown
 cache states prevent a stable-cost claim. Full online diagnostic-engine
 overhead and detection latency remain unmeasured.
 
+A later balanced Qwen2.5-0.5B combined CPU/storage holdout tested calibration
+transport across time on the same A100. All 25 target starts completed, and
+independent helper counters confirmed all ten CPU and ten storage treatments.
+Paired CPU-minus-baseline model-load time was +0.662 s (MAD 0.023, range
++0.582--+0.695); combined-minus-baseline was +0.668 s (MAD 0.093, range
++0.362--+0.761). Storage-minus-baseline was +0.015 s (MAD 0.009, range
+-0.050--+0.121), so this direct-read treatment showed no consistent startup
+effect. Process runnable-wait increased by 2.501 (MAD 0.052) under CPU
+contention, whereas system CPU PSI decreased by 0.0272 (MAD 0.0029), showing
+that the system-wide PSI signal did not corroborate this treatment.
+
+The evaluation froze a separate ten-run no-fault calibration set. The
+development model-load median was 4.154 s and runnable-wait median 2.150; the
+held-out baseline medians shifted to 4.338 s and 3.493. Timing-only and the
+evidence engine each scored 10 TP, 12 FP, 3 TN, 0 FN (precision 0.455, recall
+1.0, F1 0.625, FPR 0.80). A scheduler-only threshold scored 10 TP, 15 FP, 0
+TN, 0 FN (FPR 1.0). Block-bootstrap 95\% intervals for the engine were
+0.571--0.714 for F1 and 0.533--1.0 for FPR. Although all ten verified
+CPU-helper trials were root candidates, the engine also labeled all five
+recovery runs and four of five storage-only runs as CPU root-cause candidates.
+Therefore top-1 localization among positives is misleading here; overall the
+engine did not outperform phase timing. These findings preserve a concrete
+held-out failure under calibration drift. Helper-delivery labels verify
+intervention delivery, not that each positive-labeled trial was delayed.
+
+The same five-condition protocol was then applied to Qwen2.5-7B with a
+separate ten-run calibration cohort. Across five randomized blocks, paired
+CPU-minus-baseline model-load time was +7.333 s (MAD 0.112, range
++7.221--+8.176), combined-minus-baseline was +7.561 s (MAD 0.425, range
++7.136--+8.438), storage-minus-baseline was +0.126 s (MAD 0.062, range
++0.064--+0.439), and recovery-minus-baseline was +0.034 s (MAD 0.116, range
+-0.311--+0.570). CPU-helper delivery was independently confirmed in all ten
+CPU-containing runs; storage-helper delivery was confirmed in all ten
+storage-containing runs. The storage effect is small compared with the CPU
+effect and should not be interpreted as a general storage bottleneck.
+
+The 7B calibration-to-holdout shift was larger than in the 0.5B run: model-
+load median increased from 11.967 to 15.350 s, and process runnable-wait
+median from 14.198 to 17.873. Timing-only, scheduler-only, and the evidence
+engine each scored 10 TP, 15 FP, 0 TN, 0 FN (precision 0.40, recall 1.0, F1
+0.571, FPR 1.0). The engine returned a CPU root candidate in every condition,
+including baseline, storage-only, and recovery. System CPU PSI decreased by
+0.232 under injected CPU contention while process runnable-wait increased by
+1.030, so the system-wide PSI signal again moved opposite to the intervention.
+This second held-out failure reinforces that static calibration is not
+transporting across the observed host state. The balanced paired treatment
+contrasts remain useful experimental evidence, but do not rescue the online
+diagnostic rule's false-positive rate.
+
 \subsection{Compile-cache experiment}
 Three balanced fresh-process blocks compared uncompiled, cold-cache compiled,
 and warm-cache compiled forwards on each Qwen model. For Qwen2.5-0.5B,
@@ -337,7 +394,10 @@ five-control holdout.
 
 \section{Limitations}
 The inference rules have narrow held-out queue and CPU evaluations, but no
-cross-layer held-out accuracy evaluation across many fault categories. Current runs
+cross-layer held-out accuracy evaluation across many fault categories. Two
+combined CPU/storage holdouts found high false-positive rates under baseline
+drift, reaching 1.0 on the later 7B study. Drift-aware abstention and
+recalibration need a new untouched evaluation. Current runs
 do not include aligned time-series telemetry
 for every storage, CPU, memory, CUDA, GPU utilization, and lifecycle signal.
 Guest-side virtiofs observability does

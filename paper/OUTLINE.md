@@ -28,13 +28,15 @@ experiment with public Qwen2.5-0.5B and Qwen2.5-7B models added 9.617 ms and
 11.853 ms median paired queue wait under two-client bursts, respectively;
 CUDA-event execution remained similar to baseline. Three CogVideoX-2B runs
 completed with generation intervals near 84.85 s, while readiness and transfer
-intervals varied widely under unknown attached-cache conditions. Storage
-contention produced no startup slowdown despite verified reads, and a 4 GiB
-allocation created no memory pressure. In combined CPU/storage trials, CPU
-contention increased model-load time but system-wide CPU PSI did not
-corroborate it; the PSI-only rule missed all five CPU-only cases and returned
-symptoms on four of five combined cases. These results establish controlled
-measurement and one application-queue localization case, not general
+intervals varied widely under unknown attached-cache conditions. Verified
+local-ext4 contention showed no consistent 0.5B startup effect and a small
+paired 7B increase; a 4 GiB allocation created no memory pressure. In
+combined CPU/storage trials, CPU contention increased model-load time on both
+model sizes, but system-wide CPU PSI moved opposite to the treatment. Two
+cross-time held-out comparisons exposed baseline drift: the current engine
+matched timing-only at FPR 0.80 on 0.5B and at FPR 1.0 on 7B. These results
+establish controlled measurement and one application-queue localization case,
+not general
   diagnostic accuracy. In separate five-positive held-out queue cohorts for
   Qwen2.5-0.5B and Qwen2.5-7B, the evidence engine and independent threshold
   comparator detected all positives without false positives; timing-only made

@@ -799,3 +799,8 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   and GPU/storage telemetry.
 - Systematic related-work verification and manuscript review. No merge to
   `main`, instance termination, or paper submission has occurred.
+- After the current software and documentation updates, the local regression
+  suite passed 226 tests with 2 skipped; the A100-host suite passed 228 tests
+  with third-party pytest plugin autoload disabled for the existing host
+  environment. The A100 had no active research process, 0% GPU utilization,
+  and 0 MiB GPU memory at the final check.

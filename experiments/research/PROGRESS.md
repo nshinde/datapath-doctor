@@ -682,14 +682,21 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
 ## Current outstanding work
 
 - Added a baseline-calibrated model-weight cache candidate rule and an offline
-  held-out evaluator comparing phase-timing-only, independent normalized
-  `read_bytes`, and the cross-layer engine. Unit tests cover evidence and
-  unknown-signal abstention. The 0.5B cache cohort is development data; an
-  independent 0.5B cohort and A100 suite are pending.
+  evaluator comparing phase-timing-only, independent normalized `read_bytes`,
+  and the cross-layer engine. The development cohort uses five verified warm
+  0.5B trials. A separate five-cold/five-warm holdout completed; every method
+  scored 5 TP/0 FP/5 TN/0 FN, precision/recall/F1 1.0 and FPR 0. The engine
+  had top-1 localization 1.0 and positive abstention 0; overall abstention was
+  0.5. Bootstrap intervals are degenerate; no incremental engine advantage
+  is shown. The evaluation SHA-256 is
+  `bcf7d13c15b463b7b4dba515baed864dfffb6b084164c490e001f60240a2a4bf`.
+  The held-out cache effect is limited to local-ext4 model-load time; online
+  detection latency and full engine overhead remain unmeasured. The A100 suite
+  passed 221 tests at `aaa07d4`; local suite passed 219, 2 skipped.
 - Combined-bottleneck conditions and independent ground-truth evaluation of
   simultaneous causes.
 - Additional held-out fault categories and models; broader top-k localization
-  and online detection-latency assessment; paired instrumentation overhead.
+  and online detection-latency assessment; full diagnostic-engine overhead.
 - Extend memory-pressure severity and model coverage. The first held-out
   memory cohort matches both simpler baselines, so no incremental engine value
   is claimed; paired instrumentation overhead remains unmeasured.

@@ -38,8 +38,13 @@ CPU contention cohort, per-process scheduler wait let the evidence engine
 detect all five injected faults with no root-cause false positives among ten
 baseline/recovery trials; timing-only had two false positives and a dual-
 threshold baseline had one. Development localization was four of five, and the
-small held-out set remains preliminary. A paired five-block startup-runner
-ablation is reported, but does not measure full diagnostic-engine overhead.
+small held-out set remains preliminary. Per-file verified local-ext4 cache
+experiments on Qwen2.5-0.5B and 7B localized cold-read effects to model-load
+time, with paired median penalties of 0.553 s and 4.333 s. In a separate
+0.5B cache holdout, phase timing, a normalized-read threshold, and the engine
+each scored 5 TP/0 FP/5 TN/0 FN; the engine showed no incremental advantage.
+A paired five-block startup-runner ablation is reported, but does not measure
+full diagnostic-engine overhead.
 \end{abstract}
 
 \section{Introduction}
@@ -316,6 +321,19 @@ Qwen2.5-7B & 9.377 (0.054) & 5.002 (0.037) & +4.333 (0.193) & 15.231 / 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{Held-out cache localization}
+The five warm 0.5B trials in the development cohort froze a model-load band
+at median 3.714 s, MAD 0.033 s, with multiplier 3.5. A separate cohort
+contained five independently verified cold trials and five warm controls. A
+phase-timing-only baseline, a threshold on normalized process \texttt{read\_bytes},
+and the engine (requiring both an elevated model-load phase and elevated
+normalized reads) each scored 5 TP, 0 FP, 5 TN and 0 FN. Precision, recall and
+F1 were 1.0, and false-positive rate was 0. The engine's top-1 localization
+was 1.0 with zero positive abstentions. Block-bootstrap intervals are
+degenerate at this perfect score. The cross-layer rule therefore showed no
+incremental value over either simpler comparator in this five-positive,
+five-control holdout.
 
 \section{Limitations}
 The inference rules have narrow held-out queue and CPU evaluations, but no

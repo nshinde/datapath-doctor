@@ -675,6 +675,11 @@ On Qwen2.5-7B, the same verified cache procedure measured a +4.333 s paired
 cold model-load penalty (MAD 0.193 s, range 4.126–4.631 s) across five pairs;
 cold runs read 15.23 GB and warm runs read zero. First-token differences
 still overlapped zero.
+In a separate five-cold/five-warm 0.5B cache holdout, timing-only, a
+normalized-read threshold, and the engine each scored 5 TP/0 FP/5 TN/0 FN.
+The engine added no measured advantage, and the perfect-score bootstrap
+intervals are degenerate. Details and the held-out artifact hash are in
+`experiments/research/MODEL_CACHE.md`.
 
 The bounded, process-isolated CPU contention pilot is specified in
 `experiments/research/CPU_CONTENTION.md`.

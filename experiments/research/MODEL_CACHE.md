@@ -71,6 +71,33 @@ is `af792019a787d056e853c7e6a44042fc1db1829140141b4b2873e9ea5c0d806f` for
 cohort `b956acf902954f8ea69d81a7136ac730`; all ten child manifests and log
 hashes validated.
 
+## Held-out 0.5B diagnostic evaluation
+
+Development used only the five warm trials from cohort
+`2749bd9a66a2462d951c79df61c462b9`. Its healthy model-load band was median
+3.714 s, MAD 0.033 s, multiplier 3.5; the healthy normalized process-read
+median and MAD were both zero. The independent cohort
+`19263835f6cf4faba959f147e7d186b5` contributed five verified cold positives
+and five verified warm controls. The phase-only baseline used the frozen
+robust model-load band. The independent read threshold used the maximum
+healthy normalized `read_bytes` value. The evidence rule required both an
+elevated model-load phase and an elevated normalized process-read signal.
+
+| Method | TP | FP | TN | FN | Precision | Recall | F1 | FPR |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Phase timing only | 5 | 0 | 5 | 0 | 1.00 | 1.00 | 1.00 | 0.00 |
+| Independent read threshold | 5 | 0 | 5 | 0 | 1.00 | 1.00 | 1.00 | 0.00 |
+| Evidence engine | 5 | 0 | 5 | 0 | 1.00 | 1.00 | 1.00 | 0.00 |
+
+The engine's top-1 localization accuracy was 1.00, overall abstention rate
+0.50, and positive abstention rate 0. The perfect-score block-bootstrap
+intervals were degenerate. The engine matched the simpler methods and showed
+no incremental advantage. This five-positive holdout supports the rule only
+for this model, local-ext4 treatment and A100 guest. Online detection latency
+was not measured. Evaluation JSON SHA-256 is
+`bcf7d13c15b463b7b4dba515baed864dfffb6b084164c490e001f60240a2a4bf` at
+`/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/model-cache-holdout/19263835f6cf4faba959f147e7d186b5/evaluation.json`.
+
 ## Reproduction
 
 ```bash
@@ -88,3 +115,14 @@ The 7B replication uses model directory
 `Qwen/Qwen2.5-7B`, revision
 `d149729398750b98c0af14eb82c78cfe92750796`, seed 73029, and output root
 `.../runs/model-cache-7b`.
+
+The independent 0.5B holdout uses the same command with seed 73030 and output
+root `.../runs/model-cache-holdout`. Evaluate it against the development
+cohort with:
+
+```bash
+python experiments/research/model_cache_evaluation.py \
+  --development /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/model-cache/2749bd9a66a2462d951c79df61c462b9 \
+  --holdout /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/model-cache-holdout/19263835f6cf4faba959f147e7d186b5 \
+  --output /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/model-cache-holdout/19263835f6cf4faba959f147e7d186b5/evaluation.json
+```

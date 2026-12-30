@@ -101,7 +101,12 @@ model-weight bytes. Missing or unsupported process I/O remains missing; zero
 `mincore` on attached virtiofs is never used as a cold label. The
 Qwen2.5-0.5B and 7B controlled local-ext4 cohorts established pre-load
 residency independently and measured 988 MB and 15.23 GB of process reads in
-cold trials versus zero in warm trials. The 0.5B cohort is being used for rule
-development; a separate 0.5B cache cohort is required for held-out diagnostic
-metrics. The measured cache effect is localized to model-load duration and
+cold trials versus zero in warm trials. A separate 0.5B cache holdout used the
+five warm trials from the development cohort for calibration and five new cold
+plus five new warm trials for evaluation. Phase-timing-only, independent
+read-volume threshold, and the engine each scored 5 TP/0 FP/5 TN/0 FN; the
+engine had top-1 localization 1.0 and positive abstention 0. Block-bootstrap
+intervals were degenerate at these perfect scores. The engine did not improve
+over either simpler baseline, and the result does not establish broad
+accuracy. The measured cache effect is localized to model-load duration and
 does not extend to first-token latency.

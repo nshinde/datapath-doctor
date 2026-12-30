@@ -80,6 +80,14 @@ measurement and one application-queue localization case, not general
   -0.735–+0.732 ms. The result generalizes the cache-localized model-load
   shift to 7B on this guest, while first-token latency remains overlapping.
 
+  For the 0.5B cache diagnostic holdout, five warm development trials froze a
+  model-load median of 3.714 s and MAD of 0.033 s. The five-cold/five-warm
+  holdout scored 5 TP/0 FP/5 TN/0 FN for timing-only, an independent normalized
+  read threshold, and the evidence engine. Engine top-1 localization was 1.0
+  with zero positive abstentions. The block-bootstrap intervals are degenerate
+  and the engine matched both simpler baselines, so no incremental value is
+  claimed.
+
 | Held-out method | TP | FP | TN | FN | Precision | Recall | F1 | FPR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Phase timing only | 5 | 0 | 10 | 0 | 1.00 | 1.00 | 1.00 | 0.00 |

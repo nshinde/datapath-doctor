@@ -648,6 +648,11 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
 
 ## Current outstanding work
 
+- A new per-file verified local-ext4 model cache cohort has been implemented
+  to close the gap between dedicated-file residency calibration and actual
+  model loading. It pauses the startup child at the model-load boundary,
+  applies only file-scoped cache setup, and records independent mincore state.
+  The cohort is awaiting software validation and its first A100 run.
 - Combined-bottleneck conditions and independent ground-truth evaluation of
   simultaneous causes.
 - Additional held-out fault categories and models; broader top-k localization

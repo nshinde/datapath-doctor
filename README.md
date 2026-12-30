@@ -684,6 +684,8 @@ checkpoint/restore support boundary are documented in
 `experiments/research/COMPILE_CACHE.md`.
 The paired instrumented/control startup protocol is documented in
 `experiments/research/INSTRUMENTATION_OVERHEAD.md`.
+The per-file local-ext4 model-weight cache protocol and its unknown-state
+rules are documented in `experiments/research/MODEL_CACHE.md`.
 Combined CPU and storage helper limits, isolation, cleanup and independent
 delivery checks are documented in `experiments/research/COMBINED_CONTENTION.md`.
 

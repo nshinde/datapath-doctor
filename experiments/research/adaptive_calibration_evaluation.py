@@ -11,8 +11,14 @@ import hashlib
 import json
 import random
 import statistics
+import sys
 from datetime import datetime
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+for source_path in (ROOT, ROOT / "src"):
+    if str(source_path) not in sys.path:
+        sys.path.insert(0, str(source_path))
 
 from datapath_doctor.inference_calibration import (
     VerifiedHealthyProbe, WorkloadCalibrationBank, WorkloadContext,

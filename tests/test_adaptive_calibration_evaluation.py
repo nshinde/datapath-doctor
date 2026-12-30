@@ -1,5 +1,5 @@
 from experiments.research.adaptive_calibration_evaluation import (
-    _attested_healthy, _metrics, _paired_effect,
+    _attested_healthy, _metrics, _paired_effect, _paired_model_load_effects,
 )
 
 
@@ -34,3 +34,20 @@ def test_paired_effect_keeps_distribution_and_deterministic_block_bootstrap():
     assert first["median"] == 0.3
     assert first["min"] == 0.1 and first["max"] == 0.5
     assert len(first["median_bootstrap_95pct"]) == 2
+
+
+def test_randomized_effects_keep_conditions_that_precede_each_block_baseline():
+    rows = [
+        {"block": 1, "condition": "cpu", "model_load_s": 12.0},
+        {"block": 1, "condition": "baseline", "model_load_s": 10.0},
+        {"block": 1, "condition": "storage", "model_load_s": 10.5},
+        {"block": 2, "condition": "baseline", "model_load_s": 11.0},
+        {"block": 2, "condition": "cpu", "model_load_s": 14.0},
+        {"block": 2, "condition": "combined", "model_load_s": 15.0},
+        {"block": 2, "condition": "recovery", "model_load_s": 11.5},
+    ]
+    effects = _paired_model_load_effects(rows)
+    assert effects["cpu"] == [2.0, 3.0]
+    assert effects["storage"] == [0.5]
+    assert effects["combined"] == [4.0]
+    assert effects["recovery"] == [0.5]

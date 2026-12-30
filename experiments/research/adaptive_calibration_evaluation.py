@@ -170,6 +170,18 @@ def _paired_effect(values: list[float], *, seed: int, draws: int = 5000) -> dict
     return result
 
 
+def _paired_model_load_effects(rows: list[dict]) -> dict[str, list[float]]:
+    by_block: dict[int, dict[str, float]] = {}
+    for row in rows:
+        by_block.setdefault(int(row["block"]), {})[row["condition"]] = float(row["model_load_s"])
+    effects = {}
+    for condition in ("cpu", "storage", "combined", "recovery"):
+        effects[condition] = [values[condition] - values["baseline"]
+                              for values in by_block.values()
+                              if "baseline" in values and condition in values]
+    return effects
+
+
 def evaluate(development_dir: Path, heldout_dir: Path, schema_path: Path) -> dict:
     development, development_rows = _load_ordered_trials(development_dir, schema_path)
     heldout, heldout_rows = _load_ordered_trials(heldout_dir, schema_path)
@@ -251,22 +263,15 @@ def evaluate(development_dir: Path, heldout_dir: Path, schema_path: Path) -> dic
         methods[name]["abstention_rate"] = statistics.mean(
             row["static_abstained" if name != "chronological_online_context_engine" else "online_abstained"]
             for row in result_rows)
-        methods[name]["detection_coverage"] = 1 - methods[name]["abstention_rate"]
+        methods[name]["decision_coverage"] = 1 - methods[name]["abstention_rate"]
+        methods[name]["fault_detection_coverage"] = methods[name]["recall"]
         positives = [row for row in result_rows if row["ground_truth_cpu"]]
         abstain_key = "static_abstained" if name != "chronological_online_context_engine" else "online_abstained"
         methods[name]["positive_abstention_rate"] = (
             sum(row[abstain_key] for row in positives) / len(positives) if positives else None)
 
-    by_block = {}
-    for row in heldout_rows:
-        if row["condition"] == "baseline":
-            by_block[row["block"]] = {"baseline": row["model_load_s"]}
-        elif row["condition"] in {"cpu", "storage", "combined", "recovery"}:
-            by_block.setdefault(row["block"], {})[row["condition"]] = row["model_load_s"]
     effects = {}
-    for condition in ("cpu", "storage", "combined", "recovery"):
-        differences = [values[condition] - values["baseline"] for values in by_block.values()
-                       if "baseline" in values and condition in values]
+    for condition, differences in _paired_model_load_effects(heldout_rows).items():
         effects[condition] = _paired_effect(differences, seed=20261230 + len(effects))
 
     return {

@@ -32,6 +32,11 @@ model workload because the child CLI did not receive its required
 authorization argument. Its stderr is retained on the persistent filesystem;
 it contains no performance result. The launcher now passes that argument and
 creates a failed raw record and manifest if a child exits before telemetry.
+The follow-up cohort `8b0222587a984fb48874a60746cf1b49` preserved nine
+failed child manifests but also stopped before model load: resolving the
+virtualenv's Python symlink changed it to `/usr/bin/python3.12`, which lacks
+Transformers. The runner now preserves the virtualenv executable path rather
+than resolving the symlink. Neither failed cohort contains compile timing.
 
 ## Reproduction
 

@@ -588,6 +588,11 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   The A100 suite passed at `b42215a` (`210 passed`); local tests for the
   failure-preservation fix pass (`3 passed`); full suites and a fresh cohort
   remain pending.
+- The retry `8b0222587a984fb48874a60746cf1b49` preserved all nine failed
+  child manifests but did not reach model load. `Path.resolve()` followed the
+  venv Python symlink to `/usr/bin/python3.12`, which lacks Transformers. The
+  cohort runner now preserves the virtualenv path; the focused test verifies
+  symlink handling. No compile timing was collected in either failed launch.
 
 ## Current outstanding work
 

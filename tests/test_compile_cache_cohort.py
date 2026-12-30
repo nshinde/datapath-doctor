@@ -29,7 +29,9 @@ def test_cache_snapshot_records_files_and_stable_tree_digest(tmp_path):
 
 
 def test_trial_preserves_child_failure_without_raw_output(tmp_path, monkeypatch):
+    observed = {}
     def failed_child(command, **kwargs):
+        observed["command"] = command
         assert "--budget-authorization" in command
         return subprocess.CompletedProcess(command, 2, "", "argparse failure")
 
@@ -37,10 +39,13 @@ def test_trial_preserves_child_failure_without_raw_output(tmp_path, monkeypatch)
     monkeypatch.setattr(runner.subprocess, "check_output", lambda *args, **kwargs: "a" * 40)
     cohort = tmp_path / "cohort"
     cohort.mkdir()
+    python_link = tmp_path / "venv-python"
+    python_link.symlink_to(sys.executable)
     result = runner.run_trial("baseline", 1, cohort, tmp_path / "model",
-                              runner.Path(sys.executable), tmp_path / "cache",
+                              python_link, tmp_path / "cache",
                               "unit-test authorization")
     trial_dir = runner.Path(result["run_dir"])
+    assert observed["command"][0] == str(python_link)
     assert result["status"] == "failed"
     assert (trial_dir / "raw.json").is_file()
     assert (trial_dir / "stderr.log").read_text() == "argparse failure"

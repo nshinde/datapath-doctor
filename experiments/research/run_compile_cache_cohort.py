@@ -271,7 +271,7 @@ def cohort(args):
     print(f"Cohort: {cohort_dir}", flush=True)
     for block, condition in order:
         result = run_trial(condition, block, cohort_dir, args.model_dir.resolve(),
-                           args.model_python.resolve(), cache_base, args.budget_authorization)
+                           args.model_python.absolute(), cache_base, args.budget_authorization)
         results.append(result)
         write_json(cohort_dir / "cohort-progress.json", {
             "cohort_id": cohort_id, "seed": args.seed, "order": order,

@@ -460,6 +460,11 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   referenced artifact hashes with no errors. Status counts were 328 completed
   and 17 failed; all 17 failures, including the 10 preserved virtiofs
   setup-mismatch trials, remain in the persistent run tree.
+- The persistent checkout and archival snapshots were refreshed after these
+  results at `fad118c`. The source tar SHA-256 is
+  `1366413fc207459f255d4c46c92f37fd74a4ee9ee5e3167d4dc2b433d9022a60`; the
+  complete, verified Git bundle SHA-256 is
+  `24f1c8edbb30d3607354957d7e95ba2eb3ea54e29fe7cd9ed6ca6dc351755566`.
 
 ## Current outstanding work
 

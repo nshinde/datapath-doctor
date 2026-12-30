@@ -161,3 +161,17 @@ intervals were degenerate at these perfect scores. The engine did not improve
 over either simpler baseline, and the result does not establish broad
 accuracy. The measured cache effect is localized to model-load duration and
 does not extend to first-token latency.
+
+### Prospective 7B replication
+
+A subsequent frozen-method prospective 7B replication completed all 25
+trials, with ten independently verified CPU and ten storage helper deliveries.
+Current-control phase timing scored 10 TP/0 FP/10 TN/0 FN; the evidence engine
+scored 9/0/10/1 (F1 0.947, FPR 0, top-1 0.9, abstention 0.55). Block-bootstrap
+95% intervals were [0.7, 1.0] for recall and [0.824, 1.0] for F1. The newer
+cohort improves on the earlier 7B engine recall of 3/10 but does not surpass
+phase timing, which detected all ten injected CPU treatments. The frozen
+external calibration still yielded FPR 1.0 for engine and phase timing; the
+health gate abstained on every trial. The results preserve the contrast
+between a useful within-cohort timing signal and the absence of consistent
+incremental value from subsystem corroboration.

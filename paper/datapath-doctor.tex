@@ -365,9 +365,20 @@ subsystem corroborator adds no consistent value and can lower recall. The
 known-control calibration costs five additional startup probes per cohort;
 this offline result does not establish a cost-effective online policy.
 
+A frozen-method prospective Qwen2.5-7B replication completed 25 trials, with
+all ten CPU and ten storage treatments independently verified. CPU-minus-
+baseline model-load time was +7.939 s (MAD 0.126, range +5.704--+8.224), and
+combined-minus-baseline was +8.113 s (MAD 0.121, range +7.824--+8.234).
+Current-control phase timing scored 10/0/10/0, while the evidence engine
+scored 9/0/10/1 (F1 0.947, FPR 0, top-1 0.9, abstention 0.55; five-block
+bootstrap 95\% recall interval 0.7--1.0 and F1 interval 0.824--1.0). This
+improves on the earlier 7B engine result of 3/10 recall, but remains below the
+phase-only rule. Frozen external calibration still produced FPR 1.0 and the
+drift gate abstained on all trials.
+
 Table~\ref{tab:combined-localization} summarizes the contrast between frozen
 calibration and control-only current calibration. The first three rows score
-all 25 trials against the separate no-fault development cohort. The last four
+all 25 trials against the separate no-fault development cohort. The last five
 rows exclude the five baseline trials used to fit current-condition bands;
 they score the remaining 20 randomized treatment and recovery trials.
 
@@ -389,6 +400,7 @@ Current controls & 0.5B phase timing & 10 & 0 & 10 & 0 & 1.000 & 0 \\
 Current controls & 0.5B engine & 10 & 0 & 10 & 0 & 1.000 & 0 \\
 Current controls & 7B phase timing & 10 & 0 & 10 & 0 & 1.000 & 0 \\
 Current controls & 7B engine & 3 & 0 & 10 & 7 & 0.462 & 0 \\
+Current controls & 7B engine, prospective & 9 & 0 & 10 & 1 & 0.947 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table}

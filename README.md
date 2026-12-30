@@ -649,12 +649,15 @@ cohort and 1.0 on 7B; a fresh 0.5B cohort reproduced a 0.933 rate. The
 calibration-health gate abstained on all trials, preventing false positives
 but also yielding zero recall. With five current healthy control runs used for
 calibration, phase timing and the engine each scored 10 TP/0 FP/10 TN/0 FN on
-a fresh 0.5B cohort; the engine recalled only 3/10 CPU cases on 7B while
-phase-only timing recalled 10/10. The engine shows no consistent incremental
-value across these small cohorts. Online calibration cost, detection latency,
-and full diagnostic-engine overhead remain unmeasured. The startup measurement bundle
-has a separate paired overhead study described below. A separate three-block compile
-experiment measured Qwen2.5-0.5B first-call medians of 24.381 s cold and
+a fresh 0.5B cohort. The earlier 7B cohort gave the engine 3/10 CPU recall
+versus 10/10 for phase timing. A new prospective 7B cohort, with the scoring
+method frozen, improved the engine to 9/10 CPU recall (F1 0.947, FPR 0), but
+phase timing remained 10/10 (F1 1.0, FPR 0). The engine still shows no
+consistent incremental value across these small cohorts. Online calibration
+cost, detection latency, and full diagnostic-engine overhead remain
+unmeasured. The startup measurement bundle has a separate paired overhead
+study described below. A separate three-block compile experiment measured
+Qwen2.5-0.5B first-call medians of 24.381 s cold and
 11.303 s warm after verifying reuse of all 195 cache files; this measures one
 forward, not end-to-end serving throughput.
 The same three-block protocol also completed on Qwen2.5-7B: first-call

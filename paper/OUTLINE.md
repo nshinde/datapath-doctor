@@ -46,6 +46,10 @@ contemporaneous phase timing was perfect on 20 treatment/recovery trials while
 the evidence engine recalled only three of ten CPU trials. The control-based
 approach costs five healthy startup probes and does not yet establish a
 practical online policy.
+  A frozen-method prospective 7B replication improved engine recall to 9/10
+  (F1 0.947, FPR 0), but phase timing remained 10/10 (F1 1.0, FPR 0); the
+  engine therefore still has no demonstrated incremental benefit. Its
+  five-block bootstrap intervals were broad (recall 0.7–1.0; F1 0.824–1.0).
   Separate five-positive held-out queue cohorts for
   Qwen2.5-0.5B and Qwen2.5-7B, the evidence engine and independent threshold
   comparator detected all positives without false positives; timing-only made

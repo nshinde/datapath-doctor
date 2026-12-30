@@ -285,6 +285,39 @@ evaluation SHA-256 is
 `3a11d51f6d0ca438a556c59ec255fbf94822f47841150e4d73c136f5f890e566`. Both
 files and all raw trials remain in the cohort directory on persistent storage.
 
+## Prospective 7B replication with frozen evaluation
+
+We repeated the prospective five-block protocol on Qwen2.5-7B after freezing
+the evaluator and current-control calibration method. Cohort
+`518d0c52eaf74834b8c701876500f345` completed all 25 targets; independent
+helper checks verified all ten CPU and ten storage treatments. Model-load
+median/MAD/range (seconds) was 15.524/0.095/15.154–15.699 at baseline,
+15.376/0.087/15.047–15.632 for storage, 23.377/0.051/21.228–23.764 for CPU,
+23.527/0.040/23.388–23.637 combined, and 15.260/0.175/15.031–15.522 in
+recovery. Paired CPU-minus-baseline was +7.939 s (MAD 0.126, range
++5.704–+8.224); combined-minus-baseline was +8.113 s (MAD 0.121, range
++7.824–+8.234); storage-minus-baseline was -0.107 s (MAD 0.140, range
+-0.323–+0.108). These measurements confirm a repeatable CPU-associated
+model-load delay in this cohort; storage contention did not show a consistent
+increase.
+
+The frozen external-calibration engine, phase timing, and scheduler comparator
+each had 10 TP, 15 FP, 0 TN, and 0 FN. The calibration-health gate abstained
+on all 25 trials. With the five randomized baseline controls used for
+calibration and the other 20 trials scored, phase timing produced 10 TP, 0 FP,
+10 TN, 0 FN (F1 1.0, FPR 0); the evidence engine produced 9 TP, 0 FP, 10 TN,
+1 FN (F1 0.947, FPR 0, top-1 0.9, abstention 0.55). Its block-bootstrap 95%
+intervals were recall [0.7, 1.0] and F1 [0.824, 1.0]. This prospective result
+improves on the earlier 7B control-calibrated engine's 3/10 recall, but still
+does not beat the phase-only baseline. Five known healthy calibration runs
+remain an experimental cost and the evaluation does not establish an online
+policy.
+
+Summary SHA-256: `2569a91eb1624262640fcc9879aaf87f4f52983f2917377f13d61b5ebfa59ee2`;
+paired-analysis SHA-256: `754b8ad13130cbb952f11957426b8e0cbedd80273281dbba772fe547623a4cc4`;
+evaluation SHA-256: `93cdfcaac36476fa69dd6fb6e16f3e5c1bac89f3786ed11f376fb5c519cc73a0`.
+All three hashes match sidecars in the cohort directory on persistent storage.
+
 ## Preserved setup-mismatch cohort
 
 The first five-block run `8d4e5483f0e84ca6851f44466fcefeb1` was launched with

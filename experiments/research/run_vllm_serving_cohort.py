@@ -343,7 +343,7 @@ def run_cohort(args: argparse.Namespace) -> Path:
                       {"path": "server.stdout.log", "role": "log", "sha256": sha256_file(stdout_path)},
                       {"path": "server.stderr.log", "role": "log", "sha256": sha256_file(stderr_path)},
                       {"path": freeze_copy.name, "role": "environment", "sha256": sha256_file(freeze_copy)},
-                      {"path": model_checksum_copy.name, "role": "model_checksums",
+                      {"path": model_checksum_copy.name, "role": "other",
                        "sha256": sha256_file(model_checksum_copy)}],
         "resource_use": {"budget_authorization": args.budget_authorization,
                          "duration_seconds": None, "cpu_hours": None, "gpu_hours": None,

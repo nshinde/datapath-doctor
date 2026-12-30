@@ -41,6 +41,19 @@ def paired_effects(block_values):
     return {name: {"values": values, **distribution(values)} for name, values in effects.items()}
 
 
+def _cpu_signals(child_raw):
+    system = child_raw.get("phase_system_signals", {}).get("model_load", {})
+    signals = {}
+    if system.get("cpu_psi_some_fraction") is not None:
+        signals["cpu_psi_some_fraction"] = Signal(
+            float(system["cpu_psi_some_fraction"]), "system-wide CPU PSI", "observed", "fraction")
+    if system.get("process_runnable_wait_fraction") is not None:
+        signals["process_runnable_wait_fraction"] = Signal(
+            float(system["process_runnable_wait_fraction"]),
+            "proc_self_task_schedstat", "observed", "fraction")
+    return signals
+
+
 def analyze_cohort(cohort_dir: Path):
     cohort_dir = Path(cohort_dir)
     summary_path = cohort_dir / "cohort-summary.json"
@@ -64,6 +77,8 @@ def analyze_cohort(cohort_dir: Path):
     target_read_bytes = {}
     cpu_psi_by_condition = {}
     cpu_psi_block_values = {}
+    process_wait_by_condition = {}
+    process_wait_block_values = {}
     storage_io_records = []
     cpu_time_records = []
     seen = set()
@@ -93,6 +108,10 @@ def analyze_cohort(cohort_dir: Path):
             "cpu_psi_some_fraction")
         cpu_psi_by_condition.setdefault(condition, []).append(cpu_psi)
         cpu_psi_block_values.setdefault(block, {})[condition] = cpu_psi
+        process_wait = child_raw.get("phase_system_signals", {}).get("model_load", {}).get(
+            "process_runnable_wait_fraction")
+        process_wait_by_condition.setdefault(condition, []).append(process_wait)
+        process_wait_block_values.setdefault(block, {})[condition] = process_wait
         if raw["storage_helper"]["verified"]:
             storage_io_records.append({"helper_bytes": raw["storage_helper"]["bytes_read"],
                                        "process_read_bytes": raw["storage_helper"]["proc_read_bytes"],
@@ -108,11 +127,11 @@ def analyze_cohort(cohort_dir: Path):
             continue
         child_raw_path = next((path for path in (manifest_path.parent / "model-runs").glob("*/raw.json")), None)
         child_raw = json.loads(child_raw_path.read_text(encoding="utf-8")) if child_raw_path else {}
-        psi = child_raw.get("phase_system_signals", {}).get("model_load", {}).get("cpu_psi_some_fraction")
-        if psi is not None:
+        signals = _cpu_signals(child_raw)
+        if signals:
             baseline_trials.append(InferenceTrial(
                 {"model_load": raw["target_model_load_s"]},
-                {"cpu_psi_some_fraction": Signal(psi, "system-wide CPU PSI", "observed", "fraction")},
+                signals,
                 trial_id=record["run_id"],
             ))
     development_diagnostics = {condition: {} for condition in ("cpu", "combined")}
@@ -124,9 +143,7 @@ def analyze_cohort(cohort_dir: Path):
                 continue
             child_path = next((path for path in (manifest_path.parent / "model-runs").glob("*/raw.json")), None)
             child_raw = json.loads(child_path.read_text(encoding="utf-8")) if child_path else {}
-            psi = child_raw.get("phase_system_signals", {}).get("model_load", {}).get("cpu_psi_some_fraction")
-            signals = ({"cpu_psi_some_fraction": Signal(psi, "system-wide CPU PSI", "observed", "fraction")}
-                       if psi is not None else {})
+            signals = _cpu_signals(child_raw)
             findings = diagnose(InferenceTrial({"model_load": raw["target_model_load_s"]}, signals,
                                                trial_id=record["run_id"]), bands)
             cpu_findings = [finding for finding in findings if finding.category == "cpu_model_load"]
@@ -166,6 +183,15 @@ def analyze_cohort(cohort_dir: Path):
             "system_cpu_psi_some_fraction_by_condition": {
                 condition: distribution(values) for condition, values in cpu_psi_by_condition.items()
             },
+            "process_runnable_wait_fraction_by_condition": {
+                condition: distribution(values) for condition, values in process_wait_by_condition.items()
+            },
+            "process_runnable_wait_fraction_paired_cpu_minus_baseline": distribution(
+                process_wait_block_values[block]["cpu"] - process_wait_block_values[block]["baseline"]
+                for block in sorted(process_wait_block_values)
+                if process_wait_block_values[block].get("cpu") is not None
+                and process_wait_block_values[block].get("baseline") is not None
+            ),
             "cpu_psi_some_fraction_paired_cpu_minus_baseline": distribution(
                 cpu_psi_block_values[block]["cpu"] - cpu_psi_block_values[block]["baseline"]
                 for block in sorted(cpu_psi_block_values)

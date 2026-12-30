@@ -7,6 +7,7 @@ from experiments.research.run_inference_queue_cohort import (
     prompt_fingerprint,
 )
 from datapath_doctor.inference_queue_analysis import analyze_raw
+from experiments.research.run_model_startup import process_schedstat_snapshot
 
 
 def test_balanced_order_contains_each_condition_once_per_block():
@@ -40,6 +41,15 @@ def test_prompt_provenance_is_hash_only_and_length_counted():
     fingerprint = prompt_fingerprint("different held-out prompt")
     assert fingerprint["prompt_characters"] == len("different held-out prompt")
     assert len(fingerprint["prompt_sha256"]) == 64
+
+
+def test_process_schedstat_snapshot_sums_per_thread_wait_time(tmp_path):
+    task_root = tmp_path / "task"
+    (task_root / "101").mkdir(parents=True)
+    (task_root / "102").mkdir()
+    (task_root / "101" / "schedstat").write_text("100 200 3\n")
+    (task_root / "102" / "schedstat").write_text("400 500 7\n")
+    assert process_schedstat_snapshot(task_root) == {"task_count": 2, "runnable_wait_ns": 700}
 
 
 def test_analysis_requires_balanced_verified_queue_overlap():

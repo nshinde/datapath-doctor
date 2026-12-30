@@ -209,8 +209,8 @@ def run_trial(condition, block, model_args, output_root, cpus):
         "environment": {"os": platform.system(), "architecture": platform.machine(),
                         "hardware": {"cpu_logical_count": os.cpu_count()},
                         "software": {"python": platform.python_version(), "kernel": platform.release()}},
-        "workload": {"name": "qwen_0.5b_model_startup_cpu_contention",
-                     "command": command, "model": "Qwen/Qwen2.5-0.5B",
+        "workload": {"name": "qwen_model_startup_cpu_contention",
+                     "command": command, "model": model_args[model_args.index("--model") + 1],
                      "model_provenance": model_args[model_args.index("--model-revision") + 1],
                      "parameters": {"condition": condition, "balanced_block": block,
                                     "target_cpu_affinity": cpus,
@@ -245,6 +245,7 @@ def run_trial(condition, block, model_args, output_root, cpus):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, required=True)
+    parser.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     parser.add_argument("--model-revision", required=True)
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--budget-authorization", required=True)
@@ -271,7 +272,7 @@ def main(argv=None):
     cohort_dir = output_root / cohort_id
     cohort_dir.mkdir(parents=True, exist_ok=False)
     model_args = ["--model-dir", str(args.model_dir.resolve()),
-                  "--model", "Qwen/Qwen2.5-0.5B", "--model-revision", args.model_revision,
+                  "--model", args.model, "--model-revision", args.model_revision,
                   "--device", "cuda:0", "--dtype", "float16",
                   "--budget-authorization", args.budget_authorization]
     plan = balanced_order(args.repetitions, args.seed)
@@ -289,7 +290,7 @@ def main(argv=None):
             print(f"Trial failed or timed out; stopping cohort: {result['run_dir']}", flush=True)
             break
     write_json(cohort_dir / "cohort-summary.json", {
-        "cohort_id": cohort_id, "model": "Qwen/Qwen2.5-0.5B",
+        "cohort_id": cohort_id, "model": args.model,
         "model_revision": args.model_revision, "seed": args.seed,
         "target_cpus": cpus, "order": plan, "results": results,
         "distribution_summary": summarize_results(results),

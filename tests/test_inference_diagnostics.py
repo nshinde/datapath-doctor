@@ -89,6 +89,21 @@ def test_aligned_cpu_pressure_supports_slow_model_load_candidate():
     assert candidate.classification == "root_cause_candidate"
 
 
+def test_process_scheduler_wait_alone_supports_slow_model_load_candidate():
+    trials = [InferenceTrial(
+        {"model_load": value},
+        {"process_runnable_wait_fraction": Signal(wait, "schedstat", "observed", "fraction")},
+    ) for value, wait in ((4.0, 0.0), (4.1, 0.0), (3.9, 0.0), (4.05, 0.0), (3.95, 0.0))]
+    baseline = fit_baseline(trials)
+    findings = diagnose(InferenceTrial(
+        {"model_load": 5.0},
+        {"process_runnable_wait_fraction": Signal(0.4, "schedstat", "observed", "fraction")},
+    ), baseline)
+    candidate = next(item for item in findings if item.category == "cpu_model_load")
+    assert candidate.classification == "root_cause_candidate"
+    assert candidate.evidence["corroborating_signals"] == ["process_runnable_wait_fraction"]
+
+
 def test_slow_model_load_with_normal_system_psi_remains_a_symptom():
     trials = [InferenceTrial(
         {"model_load": value},

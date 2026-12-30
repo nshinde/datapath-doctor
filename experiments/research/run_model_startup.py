@@ -69,6 +69,26 @@ def psi_total_snapshot(path=Path("/proc/pressure/cpu")):
     return None
 
 
+def process_schedstat_snapshot(task_root=Path("/proc/self/task")):
+    """Sum Linux scheduler runtime/wait counters across current process threads."""
+    total_wait_ns = 0
+    count = 0
+    try:
+        paths = list(Path(task_root).glob("*/schedstat"))
+    except OSError:
+        return None
+    for path in paths:
+        try:
+            fields = path.read_text(encoding="ascii").split()
+            if len(fields) < 2:
+                continue
+            total_wait_ns += int(fields[1])
+            count += 1
+        except (OSError, ValueError):
+            continue
+    return {"task_count": count, "runnable_wait_ns": total_wait_ns} if count else None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, required=True)
@@ -172,6 +192,7 @@ def main(argv=None):
         )
         io_before = proc_io_snapshot()
         cpu_psi_before = psi_total_snapshot()
+        schedstat_before = process_schedstat_snapshot()
         model = profiler.measure(
             "model_load",
             lambda: AutoModelForCausalLM.from_pretrained(
@@ -181,18 +202,34 @@ def main(argv=None):
         )
         io_after = proc_io_snapshot()
         cpu_psi_after = psi_total_snapshot()
+        schedstat_after = process_schedstat_snapshot()
+        phase_duration = profiler.samples[-1].total_duration_s
+        model_load_signals = {}
         if io_before is not None and io_after is not None:
-            psi_delta = (cpu_psi_after - cpu_psi_before
-                         if cpu_psi_before is not None and cpu_psi_after is not None else None)
-            phase_duration = profiler.samples[-1].total_duration_s
-            raw["phase_system_signals"]["model_load"] = {
-                "process_io_delta": {key: io_after.get(key, 0) - io_before.get(key, 0)
-                                     for key in ("rchar", "read_bytes")},
+            model_load_signals["process_io_delta"] = {
+                key: io_after.get(key, 0) - io_before.get(key, 0)
+                for key in ("rchar", "read_bytes")
+            }
+        if cpu_psi_before is not None and cpu_psi_after is not None:
+            psi_delta = cpu_psi_after - cpu_psi_before
+            model_load_signals.update({
                 "cpu_psi_some_total_delta_us": psi_delta,
                 "cpu_psi_some_fraction": (psi_delta / (phase_duration * 1e6)
-                                           if psi_delta is not None and phase_duration > 0 else None),
+                                           if phase_duration > 0 else None),
                 "cpu_psi_scope": "system-wide cumulative PSI some time over model_load phase",
-            }
+            })
+        if schedstat_before is not None and schedstat_after is not None:
+            wait_delta_ns = schedstat_after["runnable_wait_ns"] - schedstat_before["runnable_wait_ns"]
+            model_load_signals.update({
+                "process_runnable_wait_s": max(0, wait_delta_ns) / 1e9,
+                "process_runnable_wait_fraction": (max(0, wait_delta_ns) / (phase_duration * 1e9)
+                                                    if phase_duration > 0 else None),
+                "process_schedstat_tasks_before": schedstat_before["task_count"],
+                "process_schedstat_tasks_after": schedstat_after["task_count"],
+                "process_schedstat_scope": "sum of /proc/self/task/*/schedstat wait_ns for observed threads; threads created during phase can add cumulative wait",
+            })
+        if model_load_signals:
+            raw["phase_system_signals"]["model_load"] = model_load_signals
         model.eval()
         profiler.measure("initialize", torch.cuda.init)
         props = torch.cuda.get_device_properties(0)

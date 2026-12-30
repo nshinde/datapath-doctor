@@ -56,16 +56,18 @@ def analyze_cohort(cohort_dir: str | Path, schema: dict) -> dict:
             helper_fractions.append(telemetry["helper_cpu_fraction_of_one_core"])
         model_load = next((phase["total_duration_s"] for phase in child_raw["phases"]
                            if phase["phase"] == "model_load" and phase["success"]), None)
-        signals = {}
-        system = child_raw.get("phase_system_signals", {}).get("model_load")
-        if system and system.get("cpu_psi_some_fraction") is not None:
-            signals["cpu_psi_some_fraction"] = Signal(
-                float(system["cpu_psi_some_fraction"]), "proc_pressure_cpu", "observed", "fraction",
-            )
-        else:
-            signals["cpu_psi_some_fraction"] = Signal(
-                None, "proc_pressure_cpu", "unsupported", "fraction",
-            )
+        system = child_raw.get("phase_system_signals", {}).get("model_load", {})
+        psi = system.get("cpu_psi_some_fraction")
+        wait_fraction = system.get("process_runnable_wait_fraction")
+        signals = {
+            "cpu_psi_some_fraction": Signal(
+                float(psi) if psi is not None else None, "proc_pressure_cpu",
+                "observed" if psi is not None else "unsupported", "fraction"),
+            "process_runnable_wait_fraction": Signal(
+                float(wait_fraction) if wait_fraction is not None else None,
+                "proc_self_task_schedstat", "observed" if wait_fraction is not None else "unsupported",
+                "fraction"),
+        }
         inference_trials.append((condition, InferenceTrial(
             phase_s={"model_load": float(model_load)} if model_load is not None else {},
             signals=signals, trial_id=result["run_id"],
@@ -93,12 +95,19 @@ def analyze_cohort(cohort_dir: str | Path, schema: dict) -> dict:
         for condition in ("baseline", "fault", "recovery")
     }
     psi_by_condition = {}
+    runqueue_wait_by_condition = {}
     for condition in ("baseline", "fault", "recovery"):
         psi_by_condition[condition] = _distribution(
             trial.signals["cpu_psi_some_fraction"].value
             for current_condition, trial in inference_trials
             if current_condition == condition and
             trial.signals["cpu_psi_some_fraction"].status == "observed"
+        )
+        runqueue_wait_by_condition[condition] = _distribution(
+            trial.signals["process_runnable_wait_fraction"].value
+            for current_condition, trial in inference_trials
+            if current_condition == condition and
+            trial.signals["process_runnable_wait_fraction"].status == "observed"
         )
     healthy_trials = [trial for condition, trial in inference_trials if condition == "baseline"]
     baseline_bands = fit_baseline(healthy_trials)
@@ -123,6 +132,7 @@ def analyze_cohort(cohort_dir: str | Path, schema: dict) -> dict:
             row["recovery_minus_baseline_s"] for row in paired),
         "verified_helper_cpu_fraction_of_one_core": _distribution(helper_fractions),
         "cpu_psi_some_fraction_by_condition": psi_by_condition,
+        "process_runnable_wait_fraction_by_condition": runqueue_wait_by_condition,
         "prototype_candidate_outputs": candidate_summary,
         "interpretation_limit": (
             "This pilot verifies an active CPU contender and a model-load timing change. "

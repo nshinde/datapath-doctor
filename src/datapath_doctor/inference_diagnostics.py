@@ -127,6 +127,8 @@ def diagnose(trial: InferenceTrial, baseline: Mapping[str, RobustBand]) -> list[
          "Model-load phase is elevated with aligned system CPU pressure evidence."),
         ("memory", "host_allocate", ("memory_psi_some", "allocation_stall_s"),
          "Host allocation phase is elevated with independent memory pressure evidence."),
+        ("memory_model_load", "model_load", ("cgroup_memory_psi_some_fraction",),
+         "Model-load phase is elevated with aligned cgroup memory-pressure evidence."),
         ("host_to_device", "host_to_device", ("cuda_event_transfer_s", "gpu_copy_util_fraction"),
          "Host-to-device phase is elevated with device-side transfer evidence."),
         ("compile", "compile", ("compile_cache_miss", "compile_work_s"),

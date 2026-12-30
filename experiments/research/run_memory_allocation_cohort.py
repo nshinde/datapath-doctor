@@ -25,7 +25,7 @@ from experiments.research.run_storage_contention_cohort import advise_model_weig
 SCHEMA = Path(__file__).with_name("experiment-record.schema.json")
 CONDITIONS = ("baseline", "fault", "recovery")
 MAX_SECONDS = 60
-MAX_ALLOCATION_BYTES = 4 * 1024**3
+MAX_ALLOCATION_BYTES = 6 * 1024**3
 HELPER_MAX_SECONDS = 30
 
 
@@ -97,7 +97,7 @@ def cgroup_snapshot(cgroup):
     if cgroup is None:
         return None
     result = {"path": str(cgroup)}
-    for name in ("memory.current", "memory.high", "memory.max", "memory.pressure"):
+    for name in ("memory.current", "memory.high", "memory.max", "memory.swap.max", "memory.pressure"):
         try:
             value = (cgroup / name).read_text().strip()
             result[name.replace(".", "_")] = int(value) if value.isdigit() else value
@@ -139,8 +139,9 @@ def process_rss_bytes(pid):
 
 
 def memory_helper_script():
+    size_gib = MAX_ALLOCATION_BYTES // 1024**3
     return ("import json,mmap,os,sys,time\n"
-            "out=sys.argv[1]; size=4*1024**3; chunk=4*1024**2\n"
+            f"out=sys.argv[1]; size={size_gib}*1024**3; chunk=4*1024**2\n"
             "buf=mmap.mmap(-1,size); page=b'\\x01'*chunk\n"
             "for offset in range(0,size,chunk): buf[offset:offset+chunk]=page\n"
             "rss=None\n"
@@ -273,7 +274,7 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
         "environment": {"os": platform.system(), "architecture": platform.machine(),
                         "hardware": {"cpu_logical_count": os.cpu_count()},
                         "software": {"python": platform.python_version(), "kernel": platform.release()}},
-        "workload": {"name": "qwen_0.5b_startup_memory_allocation",
+        "workload": {"name": "qwen_0.5b_startup_cgroup_memory_pressure",
                      "command": command, "model": "Qwen/Qwen2.5-0.5B",
                      "model_provenance": model_args[model_args.index("--model-revision") + 1],
                      "parameters": {"condition": condition, "balanced_block": block,
@@ -282,22 +283,27 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
                                     "maximum_allocation_bytes": MAX_ALLOCATION_BYTES,
                                     "helper_maximum_seconds": HELPER_MAX_SECONDS,
                                     "target_timeout_seconds": MAX_SECONDS,
-                                    "memory_scope": "process-local 4 GiB helper in inherited session cgroup"}},
+                                    "memory_scope": "isolated user systemd scope; target and helper share configured memory limits",
+                                    "cgroup_memory_high_bytes": cgroup_before.get("memory_high") if cgroup_before else None,
+                                    "cgroup_memory_max_bytes": cgroup_before.get("memory_max") if cgroup_before else None}},
         "fault_injection": {"enabled": condition == "fault",
                             "kind": "bounded_process_memory_allocation" if condition == "fault" else None,
                             "parameters": {"maximum_bytes": MAX_ALLOCATION_BYTES,
                                            "maximum_seconds": HELPER_MAX_SECONDS,
-                                           "helper_cpu": helper_cpu} if condition == "fault" else {},
+                                           "helper_cpu": helper_cpu,
+                                           "cgroup_memory_high_bytes": cgroup_before.get("memory_high") if cgroup_before else None,
+                                           "cgroup_memory_max_bytes": cgroup_before.get("memory_max") if cgroup_before else None,
+                                           "cgroup_memory_swap_max_bytes": 0} if condition == "fault" else {},
                             "authorization": authorization if condition == "fault" else "not_applicable",
-                            "isolation": "one child helper pinned away from the fixed model CPUs; same session cgroup",
-                            "rollback": "terminate only recorded child process groups; no cgroup or system settings changed"},
+                            "isolation": "one child helper pinned away from the fixed model CPUs; target and helper share a temporary user systemd scope with recorded memory.high/max and zero swap",
+                            "rollback": "terminate only recorded helper and target process groups; systemd removes the temporary scope at cohort exit; no host-wide setting changed"},
         "artifacts": [],
         "resource_use": {"budget_authorization": authorization,
                          "duration_seconds": elapsed, "cpu_hours": None, "gpu_hours": None,
                          "memory_peak_bytes": child.get("resource_use", {}).get("memory_peak_bytes") if child else None},
-        "limitations": ["A 4 GiB resident allocation is not assumed to create system-wide memory pressure on a 226 GiB guest.",
+        "limitations": ["A 6 GiB resident allocation is not assumed to create system-wide memory pressure on a 216 GiB guest.",
                         "Memory pressure is judged from cgroup/system PSI and memory events, not allocation size alone.",
-                        "No memory.high, memory.max, swap, or host-wide setting is changed.",
+                        "Memory.high/max and swap limits apply only inside the temporary systemd user scope.",
                         "File-scoped cache advice is not proof of full eviction; target read_bytes is recorded independently."]}
     for name, role in (("raw.json", "raw_output"), ("stdout.log", "log"), ("stderr.log", "log")):
         manifest["artifacts"].append({"path": name, "role": role, "sha256": sha256_file(run / name)})
@@ -322,6 +328,9 @@ def main(argv=None):
     p.add_argument("--repetitions", type=int, default=5)
     p.add_argument("--seed", type=int, default=8103)
     p.add_argument("--cpus", type=int, nargs=2, default=None)
+    p.add_argument("--memory-high-bytes", type=int)
+    p.add_argument("--memory-max-bytes", type=int)
+    p.add_argument("--memory-swap-max-bytes", type=int)
     args = p.parse_args(argv)
     if not 1 <= args.repetitions <= 5:
         p.error("repetitions must be between 1 and 5")
@@ -329,6 +338,15 @@ def main(argv=None):
         p.error("commit source changes before running the cohort")
     if not os.path.isfile(args.model_python) or not os.access(args.model_python, os.X_OK):
         p.error("model-python must be executable")
+    limits = (args.memory_high_bytes, args.memory_max_bytes, args.memory_swap_max_bytes)
+    if any(value is not None for value in limits):
+        if any(value is None for value in limits):
+            p.error("all three cgroup memory limit values must be provided together")
+        active_cgroup = cgroup_snapshot(cgroup_path_for())
+        observed = (active_cgroup.get("memory_high"), active_cgroup.get("memory_max"),
+                    active_cgroup.get("memory_swap_max")) if active_cgroup else (None, None, None)
+        if observed != limits:
+            p.error(f"active systemd scope limits differ: expected={limits}, observed={observed}")
     if os.stat(args.model_dir).st_dev != os.stat("/home/ubuntu").st_dev:
         p.error("model directory must be on the local guest filesystem with /home/ubuntu")
     available = sorted(os.sched_getaffinity(0))

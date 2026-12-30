@@ -104,6 +104,20 @@ def test_process_scheduler_wait_alone_supports_slow_model_load_candidate():
     assert candidate.evidence["corroborating_signals"] == ["process_runnable_wait_fraction"]
 
 
+def test_cgroup_memory_pressure_supports_slow_model_load_candidate():
+    trials = [InferenceTrial(
+        {"model_load": value},
+        {"cgroup_memory_psi_some_fraction": Signal(0.0, "cgroup_memory.pressure", "observed", "fraction")},
+    ) for value in (4.0, 4.1, 3.9, 4.05, 3.95)]
+    baseline = fit_baseline(trials)
+    findings = diagnose(InferenceTrial(
+        {"model_load": 5.0},
+        {"cgroup_memory_psi_some_fraction": Signal(0.2, "cgroup_memory.pressure", "observed", "fraction")},
+    ), baseline)
+    candidate = next(item for item in findings if item.category == "memory_model_load")
+    assert candidate.classification == "root_cause_candidate"
+
+
 def test_slow_model_load_with_normal_system_psi_remains_a_symptom():
     trials = [InferenceTrial(
         {"model_load": value},

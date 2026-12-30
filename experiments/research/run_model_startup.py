@@ -89,6 +89,22 @@ def process_schedstat_snapshot(task_root=Path("/proc/self/task")):
     return {"task_count": count, "runnable_wait_ns": total_wait_ns} if count else None
 
 
+def cgroup_memory_snapshot():
+    try:
+        entry = next(line for line in Path("/proc/self/cgroup").read_text().splitlines()
+                     if line.startswith("0::"))
+        cgroup = Path("/sys/fs/cgroup") / entry.split("::", 1)[1].lstrip("/")
+        pressure = psi_total_snapshot(cgroup / "memory.pressure")
+        events = {}
+        for line in (cgroup / "memory.events").read_text().splitlines():
+            key, value = line.split()
+            events[key] = int(value)
+        return {"path": str(cgroup), "memory_pressure_some_total_us": pressure,
+                "memory_events": events}
+    except (OSError, StopIteration, ValueError):
+        return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, required=True)
@@ -193,6 +209,7 @@ def main(argv=None):
         io_before = proc_io_snapshot()
         cpu_psi_before = psi_total_snapshot()
         schedstat_before = process_schedstat_snapshot()
+        cgroup_memory_before = cgroup_memory_snapshot()
         model = profiler.measure(
             "model_load",
             lambda: AutoModelForCausalLM.from_pretrained(
@@ -203,6 +220,7 @@ def main(argv=None):
         io_after = proc_io_snapshot()
         cpu_psi_after = psi_total_snapshot()
         schedstat_after = process_schedstat_snapshot()
+        cgroup_memory_after = cgroup_memory_snapshot()
         phase_duration = profiler.samples[-1].total_duration_s
         model_load_signals = {}
         if io_before is not None and io_after is not None:
@@ -227,6 +245,20 @@ def main(argv=None):
                 "process_schedstat_tasks_before": schedstat_before["task_count"],
                 "process_schedstat_tasks_after": schedstat_after["task_count"],
                 "process_schedstat_scope": "sum of /proc/self/task/*/schedstat wait_ns for observed threads; threads created during phase can add cumulative wait",
+            })
+        if (cgroup_memory_before is not None and cgroup_memory_after is not None and
+                cgroup_memory_before.get("memory_pressure_some_total_us") is not None and
+                cgroup_memory_after.get("memory_pressure_some_total_us") is not None):
+            psi_delta = (cgroup_memory_after["memory_pressure_some_total_us"] -
+                         cgroup_memory_before["memory_pressure_some_total_us"])
+            high_before = cgroup_memory_before["memory_events"].get("high", 0)
+            high_after = cgroup_memory_after["memory_events"].get("high", 0)
+            model_load_signals.update({
+                "cgroup_memory_psi_some_total_delta_us": psi_delta,
+                "cgroup_memory_psi_some_fraction": (psi_delta / (phase_duration * 1e6)
+                                                     if phase_duration > 0 else None),
+                "cgroup_memory_high_events_delta": high_after - high_before,
+                "cgroup_memory_scope": cgroup_memory_before["path"],
             })
         if model_load_signals:
             raw["phase_system_signals"]["model_load"] = model_load_signals

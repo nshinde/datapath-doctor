@@ -54,7 +54,12 @@ measurement and one application-queue localization case, not general
   24.381 s cold to 11.303 s warm, with all 195 cached files reused by hash;
   steady CUDA-event forward medians were 7.859 ms cold and 8.180 ms warm,
   versus 17.880 ms uncompiled. This is one forward on one A100, not serving
-  throughput.
+  throughput. A matched three-block Qwen2.5-7B cohort measured 26.908 s cold
+  and 12.357 s warm first-call medians (paired ratio 2.182); warm trials reused
+  194 cache files. Steady CUDA-event medians were 14.580 ms cold and 16.119 ms
+  warm versus 21.808 ms uncompiled. This second model supports a narrow
+  compile-cache replication, still on one guest and not an end-to-end serving
+  result.
 
 | Held-out method | TP | FP | TN | FN | Precision | Recall | F1 | FPR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -67,6 +72,15 @@ three paired blocks (MAD 0.174 s and 0.021 s; ranges 24.083–24.555 s and
 11.282–11.354 s). Warm processes reused all 195 cache files by SHA-256 and
 created no new files. The first call includes compile/cache host work, while
 CUDA-event values describe a later steady forward.
+
+Qwen2.5-7B first-call medians were 26.908 s cold and 12.357 s warm across
+three paired blocks (MAD 0.116 s and 0.001 s; ranges 26.792–27.051 s and
+12.333–12.359 s). Paired cold-minus-warm was 14.575 s (MAD 0.119 s,
+range 14.433–14.694 s), and paired ratio was 2.182 (MAD 0.007,
+range 2.168–2.189). Warm processes reused all 194 cached files. Baseline,
+cold and warm CUDA-event steady-forward medians were 21.808, 14.580 and
+16.119 ms. The cohorts are three blocks per model on a single guest; the
+results do not establish serving throughput or model-population generality.
 
 ## Draft system design and methodology (verified implementation only)
 

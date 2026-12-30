@@ -1,9 +1,10 @@
 # Torch compile-cache experiment
 
 This experiment separates model load and host-to-device time from TorchInductor
-cache behavior. It uses the pinned local-ext4 Qwen2.5-0.5B checkpoint and runs
-one inference forward with gradients disabled. The measured steady forward is
-also bracketed with CUDA events and explicitly synchronized.
+cache behavior. It uses pinned local-ext4 Qwen2.5-0.5B and Qwen2.5-7B
+checkpoints and runs one inference forward with gradients disabled. The
+measured steady forward is also bracketed with CUDA events and explicitly
+synchronized.
 
 Each balanced block has three fresh-process conditions: compile disabled,
 cold compile cache, and warm compile cache. The cold condition starts with a
@@ -26,6 +27,30 @@ first-call host cost remains 11–25 seconds in this setup. This result covers
 one model, one A100 guest and three paired blocks; it is not end-to-end serving
 throughput. Analysis SHA-256 is
 `3e38031c81a1a0084107fa94c00aaa154b1ba010226a46667e35c273b2608941`.
+
+The same protocol completed on Qwen2.5-7B revision
+`d149729398750b98c0af14eb82c78cfe92750796`, cohort
+`5a5663de71be4aafb8632b7941a5c353` (seed 73025). All nine trials completed.
+Cold first-call median/MAD/range was 26.908/0.116/26.792–27.051 s; warm was
+12.357/0.001/12.333–12.359 s. Paired cold-minus-warm was 14.575 s
+(MAD 0.119, range 14.433–14.694); the paired cold/warm ratio was 2.182
+(MAD 0.007, range 2.168–2.189). Warm processes reused the 194 cache files
+present in the cache tree; their aggregate size was about 5.89 MB. Steady
+CUDA-event forward medians were 21.808 ms uncompiled, 14.580 ms cold-compiled,
+and 16.119 ms warm-compiled. The warm steady-forward time is slightly higher
+than the cold compiled value in this three-block sample, so no cold/warm
+steady-execution difference is claimed. Analysis SHA-256 is
+`dbfdd3004559f0cd72a16c33eff2c6302a0c6b9e170b9afb5d985f99c37416df`.
+The cache archive on persistent storage is 18,974,720 bytes with SHA-256
+`64483e18a358b44cdef9deaf344b30eae9b8013ad78446b7eee1dbea0341ffa5`.
+
+Across these two small cohorts, compile-enabled first calls were about 2.15–
+2.18 times slower with a cold cache than with the verified warm cache. The
+compiled steady forward was faster than baseline for both models. These
+observations cover one guest and three blocks per condition per model; they do
+not establish serving throughput, cache behavior across revisions, or broader
+model generalization. CUDA-event intervals describe stream execution for the
+steady forward and do not include first-call host compilation or cache work.
 
 `compile_or_cache_first_call` includes graph capture, compilation or cache
 loading and the first execution. `steady_forward_host` includes a second
@@ -65,3 +90,9 @@ systemd-run --user --scope --collect \
   --budget-authorization "user-authorized A100 inference research" \
   --output-root /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/compile-cache
 ```
+
+For the 7B replication, use `--model-dir
+/home/ubuntu/inference-research/models/Qwen2.5-7B`, add
+`--model Qwen/Qwen2.5-7B --model-revision
+d149729398750b98c0af14eb82c78cfe92750796`, and set seed 73025 and output root
+to `.../runs/compile-cache-7b`.

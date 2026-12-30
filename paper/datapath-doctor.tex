@@ -259,6 +259,23 @@ for this CPU treatment only; it does not establish broader diagnostic
 accuracy. Online detection latency and instrumentation overhead remain
 unmeasured.
 
+\subsection{Compile-cache experiment}
+Three balanced fresh-process blocks compared uncompiled, cold-cache compiled,
+and warm-cache compiled forwards on each Qwen model. For Qwen2.5-0.5B,
+first-call medians were 24.381 s cold and 11.303 s warm; warm processes reused
+all 195 cache files by hash. Steady CUDA-event medians were 17.880 ms
+uncompiled, 7.859 ms cold and 8.180 ms warm. For Qwen2.5-7B, first-call
+medians were 26.908 s cold and 12.357 s warm; warm processes reused 194 cache
+files. Paired cold-minus-warm was 14.575 s (MAD 0.119 s, range
+14.433--14.694 s), with paired ratio 2.182 (MAD 0.007,
+range 2.168--2.189). Steady CUDA-event medians were 21.808 ms uncompiled,
+14.580 ms cold and 16.119 ms warm. For both models the first compile/cache
+call includes host compilation or cache-loading work plus first execution;
+the CUDA-event interval is from a later synchronized steady forward. The
+small samples show a large first-call cache effect and faster compiled steady
+forwards than baseline, but do not measure serving throughput or broader
+workload generalization.
+
 \section{Limitations}
 The inference rules have narrow held-out queue and CPU evaluations, but no
 cross-layer held-out accuracy evaluation across many fault categories. Current runs
@@ -268,7 +285,8 @@ Guest-side virtiofs observability does
 not reveal host cache state or physical request latency. One guest-visible
 NUMA node limits NUMA-placement claims. Three fixed-seed video runs do not
 characterize prompt, seed, model, or host diversity. CUDA-event intervals do not establish physical link
-traffic, and no snapshot/restore or compile-cache evaluation is reported.
+traffic. No compatible application GPU-state snapshot/restore interface was
+identified, so checkpoint/restore is not evaluated.
 The 7B CPU startup attempt exceeded its fixed 30-second cap under two-CPU
 affinity before producing phase data; this failure is preserved and excluded.
 

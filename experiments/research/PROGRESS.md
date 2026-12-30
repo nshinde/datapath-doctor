@@ -612,8 +612,25 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
 - Full suite after adding the analyzer passed locally (`210 passed, 2 skipped`)
   and on A100 (`212 passed`).
 - The compile-cache runner now accepts an explicit pinned model identifier and
-  revision, so the same protocol can be repeated on Qwen2.5-7B. The 0.5B
-  three-block result remains the only compile-cache workload measured so far.
+  revision. Qwen2.5-7B revision `d149729398750b98c0af14eb82c78cfe92750796`
+  completed a balanced three-block cohort (`5a5663de71be4aafb8632b7941a5c353`,
+  seed 73025): all nine trials completed. Cold first-call median/MAD/range was
+  26.908/0.116/26.792–27.051 s; warm was 12.357/0.001/12.333–12.359 s.
+  Paired cold-minus-warm was 14.575 s (MAD 0.119, range 14.433–14.694); the
+  ratio was 2.182 (MAD 0.007, range 2.168–2.189). Baseline/cold/warm
+  CUDA-event steady-forward medians were 21.808/14.580/16.119 ms. The warm
+  processes reused 194 cache files (~5.89 MB). Analysis SHA-256 is
+  `dbfdd3004559f0cd72a16c33eff2c6302a0c6b9e170b9afb5d985f99c37416df`.
+  Cache archive and manifest are on persistent storage; archive SHA-256 is
+  `64483e18a358b44cdef9deaf344b30eae9b8013ad78446b7eee1dbea0341ffa5`.
+  GPU utilization and memory were 0% and 0 MiB after completion. Together with
+  the 0.5B cohort, compile-enabled cold first calls were about 2.15–2.18 times
+  warm first calls, and compiled steady forwards were faster than baseline in
+  these small samples. This is a one-guest, three-block-per-model observation,
+  not serving throughput or broad generalization.
+- Full A100 suite after the model-generalized runner passed 212 tests at
+  commit `5493894`; local suite passed 210 tests, 2 skipped. The 7B analysis
+  used that source commit and validated all nine raw trials.
 
 ## Current outstanding work
 
@@ -625,7 +642,7 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   memory cohort matches both simpler baselines, so no incremental engine value
   is claimed; paired instrumentation overhead remains unmeasured.
 - Broader session lengths, queue arrival patterns and serving implementations;
-  compile-cache model/sequence-length generalization; stronger per-process CPU
+  compile-cache sequence-length generalization; stronger per-process CPU
   and GPU/storage telemetry.
 - Systematic related-work verification and manuscript review. No merge to
   `main`, instance termination, or paper submission has occurred.

@@ -651,6 +651,13 @@ instrumentation overhead remain unmeasured. A separate three-block compile
 experiment measured Qwen2.5-0.5B first-call medians of 24.381 s cold and
 11.303 s warm after verifying reuse of all 195 cache files; this measures one
 forward, not end-to-end serving throughput.
+The same three-block protocol also completed on Qwen2.5-7B: first-call
+medians were 26.908 s cold and 12.357 s warm (paired cold/warm ratio 2.182),
+with verified reuse of 194 cache files. CUDA-event steady-forward medians were
+21.808 ms uncompiled, 14.580 ms cold-compiled and 16.119 ms warm-compiled.
+Across the two models these are narrow single-guest compile-cache observations,
+not serving-throughput results. The analysis and reproduction details are in
+`experiments/research/COMPILE_CACHE.md`.
 
 The bounded, process-isolated CPU contention pilot is specified in
 `experiments/research/CPU_CONTENTION.md`.

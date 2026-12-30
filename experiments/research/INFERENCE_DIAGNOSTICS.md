@@ -96,11 +96,13 @@ an estimate of false-negative rate; per-cgroup or per-CPU run-queue evidence
 is a candidate for the next calibration.
 
 For the combined CPU/storage held-out study, a separate no-fault baseline
-runner now collects model-load time, process runnable wait, system CPU PSI,
-and process read counters on ten fresh Qwen startup processes pinned to the
-same two CPUs. It introduces no helper load. This current-instance baseline
-will freeze the phase and scheduler-wait bands before any authorized combined
-fault trial.
+runner collected model-load time, process runnable wait, system CPU PSI, and
+process read counters on ten fresh Qwen startup processes pinned to the same
+two CPUs. Model-load median/MAD/range was 4.154/0.035/4.072–4.251 s;
+runnable-wait fraction was 2.150/0.138/1.632–2.306. This current-instance
+baseline freezes the phase and scheduler-wait bands before the proposed
+combined treatment. The 25-trial combined holdout has not been authorized or
+run.
 
 The model-weight cache rule requires both a robust high-outlier `model_load`
 phase and a high robust outlier in process `read_bytes` normalized by total

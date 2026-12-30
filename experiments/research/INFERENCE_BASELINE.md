@@ -13,6 +13,17 @@ combined study. Only these measurements and the existing rule-development
 cohort are available for calibration; the held-out treatment results must not
 be used to tune the rule.
 
+## A100 result
+
+Ten of ten fixed-affinity trials completed for pinned Qwen2.5-0.5B. Model-load
+median/MAD/range was 4.154/0.035/4.072–4.251 s. System CPU PSI fraction was
+0.1251/0.0007/0.1210–0.1280, and process runnable-wait fraction was
+2.150/0.138/1.632–2.306. All ten child manifests validated and all trial-log
+hashes matched. Cohort `2e13d1874aa444beb9b24b81e6b932c7` summary SHA-256 is
+`a8779bb2d1e0680c6047c86c8ee06d69c47a78dd598cba3a2224d86c5304cb8d` at
+`/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/inference-baseline/2e13d1874aa444beb9b24b81e6b932c7/`.
+The A100 reported 0% GPU utilization and 0 MiB allocated after completion.
+
 ```bash
 python experiments/research/run_inference_baseline_cohort.py \
   --model-dir /home/ubuntu/inference-research/models/Qwen2.5-0.5B \

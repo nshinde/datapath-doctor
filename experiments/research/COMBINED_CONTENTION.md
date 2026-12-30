@@ -119,6 +119,14 @@ The current-instance no-fault baseline work is not fault injection. The 25
 trial held-out cohort still requires explicit user authorization because it
 creates bounded CPU contention and 5 GiB of direct storage reads.
 
+The ten-run current-instance no-fault calibration completed as cohort
+`2e13d1874aa444beb9b24b81e6b932c7`. Model-load median/MAD/range was
+4.154/0.035/4.072–4.251 s. Process runnable-wait fraction was
+2.150/0.138/1.632–2.306. All child manifests and logs validated; the cohort
+summary SHA-256 is `a8779bb2d1e0680c6047c86c8ee06d69c47a78dd598cba3a2224d86c5304cb8d`.
+`combined_inference_evaluation.py` is ready to compare the held-out CPU-root
+candidate against phase timing and an independent scheduler-wait threshold.
+
 ## Preserved setup-mismatch cohort
 
 The first five-block run `8d4e5483f0e84ca6851f44466fcefeb1` was launched with

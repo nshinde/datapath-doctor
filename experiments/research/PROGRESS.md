@@ -693,10 +693,15 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   The held-out cache effect is limited to local-ext4 model-load time; online
   detection latency and full engine overhead remain unmeasured. The A100 suite
   passed 221 tests at `aaa07d4`; local suite passed 219, 2 skipped.
-- The ten-run no-fault, fixed-affinity baseline cohort is implemented and
-  committed; it will calibrate current-instance model-load and per-process
-  scheduler-wait distributions before the proposed combined treatment cohort.
-  Baseline collection is pending.
+- Ten of ten no-fault fixed-affinity Qwen2.5-0.5B baseline trials completed on
+  the current A100 as cohort `2e13d1874aa444beb9b24b81e6b932c7`. Model-load
+  median/MAD/range was 4.154/0.035/4.072–4.251 s; system CPU PSI fraction
+  0.1251/0.0007/0.1210–0.1280; process runnable-wait fraction
+  2.150/0.138/1.632–2.306. All child manifests and log hashes validated.
+  Summary SHA-256 is
+  `a8779bb2d1e0680c6047c86c8ee06d69c47a78dd598cba3a2224d86c5304cb8d`.
+  The proposed combined evaluation runner is prepared, but no new CPU or
+  storage contention has been injected; explicit authorization is pending.
 - Combined-bottleneck conditions and independent ground-truth evaluation of
   simultaneous causes.
 - Additional held-out fault categories and models; broader top-k localization

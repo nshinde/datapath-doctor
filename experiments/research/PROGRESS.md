@@ -27,8 +27,11 @@ has been performed.
   was changed and no remote command was run. GPU experiments, process-state
   verification, and the A100 regression suite are blocked pending independent
   fingerprint verification.
-- Manuscript compilation is pending installation of Tectonic on the local
-  workstation. No new GPU allocation or experiment time was consumed.
+- Manuscript compilation remains pending. Installing Tectonic through Homebrew
+  triggered a source build of Python 3.15 with no visible progress for several
+  minutes; that build was interrupted before installation. No PDF was compiled
+  or reviewed, and no manuscript claims were changed. No new GPU allocation or
+  experiment time was consumed.
 
 ## Completed
 

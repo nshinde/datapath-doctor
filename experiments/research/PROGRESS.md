@@ -55,8 +55,10 @@ has been performed.
 - The offline cohort relocation tests pass. Full local regression: 251 passed,
   2 optional skips. Full A100 regression after syncing the portability fix:
   253 passed. The moved datasets were replayed locally and produced byte-for-
-  byte matching evaluation JSON hashes. A final A100 process/GPU check is
-  still required before the termination verdict.
+  byte matching evaluation JSON hashes. Final A100 check: 0% GPU utilization,
+  0 MiB GPU memory, no compute-app PIDs, and no matching research processes.
+  The local branch is clean and matches GitHub at `6f925bb`. Verdict:
+  **SAFE TO TERMINATE the instance; do not delete the persistent filesystem.**
 
 ## 2026-12-30 A100 and serving checkpoint
 

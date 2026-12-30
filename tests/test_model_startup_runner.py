@@ -88,7 +88,7 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
     fake_framework(monkeypatch)
     monkeypatch.setattr(runner, "proc_io_snapshot",
                         lambda: {"rchar": 100, "read_bytes": 0})
-    monkeypatch.setattr(runner, "psi_total_snapshot", lambda: 10)
+    monkeypatch.setattr(runner, "psi_total_snapshot", lambda path=None: 10)
     model_dir = tmp_path / "model"
     model_dir.mkdir()
     (model_dir / "config.json").write_text('{"model_type":"test"}')

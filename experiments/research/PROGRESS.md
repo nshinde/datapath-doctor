@@ -646,13 +646,41 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   bundle, not full engine or online detection cost. Raw artifact summary hash
   is `cb302792648b3023611ae590ad06a2fd2e2c9972ee8cd13e797e53ed17906d61`.
 
+- A per-file verified local-ext4 model-cache cohort completed five randomized
+  Qwen2.5-0.5B cold/warm pairs. On all cold trials, model-weight pre-load
+  residency was 0%, post-load residency 100%, and process `read_bytes` during
+  model load was 988,098,560 B. On all warm trials, residency was 100% before
+  and after model load and `read_bytes` was zero. Model-load median/MAD/range
+  was 4.268/0.032/4.236–4.405 s cold and 3.714/0.033/3.572–3.748 s warm.
+  Paired cold-minus-warm was +0.553 s (MAD 0.056, range +0.497–+0.833); all
+  five pairs showed a slower cold load. Readiness paired differences ranged
+  -0.527 to +3.890 s and first-token differences -0.889 to +0.435 ms, so the
+  cache effect is localized to model load. All ten child manifests validated;
+  summary SHA-256 is
+  `1fef3dddd9e2be18c956232076a3e98b1172dffe39e784c2f5f18630a95cd0d3`.
+  The initial direct-script import failure occurred before workload or cache
+  change and is preserved with stderr and checksum under
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/model-cache/failed-launch-import/`
+  on persistent storage. The import
+  fix and regression test are committed. Local tests passed 216 with 2
+  skipped; A100 suite passed 218 tests at `9eccef0`.
+- The same verified cache protocol completed on Qwen2.5-7B, with five cold
+  and five warm trials and 15,231,271,888 weight bytes. Cold pre-load
+  residency was 0%, post-load 100%, and model-load `read_bytes` was
+  15,231,279,104 B on all five trials; warm pre/post residency was 100% and
+  `read_bytes` zero. Model-load median/MAD/range was 9.377/0.054/
+  9.267–9.633 s cold and 5.002/0.037/4.966–5.237 s warm. Paired
+  cold-minus-warm was +4.333 s (MAD 0.193, range +4.126–+4.631); each pair
+  was slower cold. Readiness paired differences ranged +4.133–+10.168 s;
+  first-token differences ranged -0.735–+0.732 ms. Thus the cache effect is
+  localized to model load in both model sizes. All ten child manifests and
+  trial-log hashes validated; cohort `b956acf902954f8ea69d81a7136ac730`
+  summary SHA-256 is
+  `af792019a787d056e853c7e6a44042fc1db1829140141b4b2873e9ea5c0d806f`.
+  GPU was idle at 0% utilization and 0 MiB after completion.
+
 ## Current outstanding work
 
-- A new per-file verified local-ext4 model cache cohort has been implemented
-  to close the gap between dedicated-file residency calibration and actual
-  model loading. It pauses the startup child at the model-load boundary,
-  applies only file-scoped cache setup, and records independent mincore state.
-  The cohort is awaiting software validation and its first A100 run.
 - Combined-bottleneck conditions and independent ground-truth evaluation of
   simultaneous causes.
 - Additional held-out fault categories and models; broader top-k localization

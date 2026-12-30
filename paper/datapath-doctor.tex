@@ -38,8 +38,8 @@ CPU contention cohort, per-process scheduler wait let the evidence engine
 detect all five injected faults with no root-cause false positives among ten
 baseline/recovery trials; timing-only had two false positives and a dual-
 threshold baseline had one. Development localization was four of five, and the
-small held-out set remains preliminary. Paired instrumentation-overhead
-measurement remains incomplete.
+small held-out set remains preliminary. A paired five-block startup-runner
+ablation is reported, but does not measure full diagnostic-engine overhead.
 \end{abstract}
 
 \section{Introduction}
@@ -277,6 +277,45 @@ the CUDA-event interval is from a later synchronized steady forward. The
 small samples show a large first-call cache effect and faster compiled steady
 forwards than baseline, but do not measure serving throughput or broader
 workload generalization.
+
+\subsection{Verified model-weight page-cache conditions}
+Five randomized Qwen2.5-0.5B pairs established cache state only for the
+local-ext4 safetensors file. The child process paused immediately before model
+load while the parent applied file-scoped cache advice or read-through, then
+checked every file with mincore before releasing it. Cold trials were 0\%
+resident before and 100\% after model load; warm trials were 100\% before and
+after. Process \texttt{read\_bytes} during model load was 988,098,560 B for
+each cold trial and zero for each warm trial. Model-load median/MAD/range was
+4.268/0.032/4.236--4.405 s cold and 3.714/0.033/3.572--3.748 s warm. Paired
+cold-minus-warm was +0.553 s (MAD 0.056, range +0.497--+0.833 s). Paired
+readiness differences ranged from -0.527 to +3.890 s, and first-token
+differences from -0.889 to +0.435 ms. Thus the cache-associated latency shift
+is localized to model load in this five-pair cohort; this is not a
+local-versus-virtiofs comparison.
+
+The five-pair Qwen2.5-7B replication had 15,231,271,888 weight bytes across
+four shards. Cold/warm model-load medians were 9.377/5.002 s, with paired
+cold-minus-warm +4.333 s (MAD 0.193, range +4.126--+4.631 s). All cold trials
+read 15,231,279,104 B and all warm trials zero. Per-file mincore was 0\%
+before and 100\% after cold loads, and 100\% both before and after warm loads.
+The paired first-token range (-0.735--+0.732 ms) spans zero. Table
+\ref{tab:model-cache} summarizes both model scales.
+
+\begin{table}[t]
+\centering
+\caption{Verified local-ext4 model-weight cache experiment. Entries show
+median (MAD); model-load ranges were 4.236--4.405 s cold and 3.572--3.748 s
+warm for 0.5B, and 9.267--9.633 s cold and 4.966--5.237 s warm for 7B.}
+\label{tab:model-cache}
+\begin{tabular}{lrrrr}
+\toprule
+Model & Cold load (s) & Warm load (s) & Paired $\Delta$ (s) & Cold/warm read (GB) \\
+\midrule
+Qwen2.5-0.5B & 4.268 (0.032) & 3.714 (0.033) & +0.553 (0.056) & 0.988 / 0 \\
+Qwen2.5-7B & 9.377 (0.054) & 5.002 (0.037) & +4.333 (0.193) & 15.231 / 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Limitations}
 The inference rules have narrow held-out queue and CPU evaluations, but no

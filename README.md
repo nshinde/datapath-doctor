@@ -646,8 +646,9 @@ per-process CPU contention, and phase-aligned Qwen2.5-0.5B memory pressure on
 one A100 guest. The memory holdout scored 5 TP/0 FP/10 TN/0 FN for
 phase-timing-only, independent PSI threshold, and the engine; the engine did
 not outperform those comparators. Five positives and ten controls do not
-establish broad diagnostic accuracy, and online detection latency plus paired
-instrumentation overhead remain unmeasured. A separate three-block compile
+establish broad diagnostic accuracy. Online detection latency and full
+diagnostic-engine overhead remain unmeasured. The startup measurement bundle
+has a separate paired overhead study described below. A separate three-block compile
 experiment measured Qwen2.5-0.5B first-call medians of 24.381 s cold and
 11.303 s warm after verifying reuse of all 195 cache files; this measures one
 forward, not end-to-end serving throughput.
@@ -664,6 +665,16 @@ control path: median paired readiness overhead was 8.75% with a wide -1.23–
 -14.21–2.30% range. Cache state remained unknown, so these five pairs do not
 establish a stable cost. Full diagnostic-engine overhead is still unmeasured;
 see `experiments/research/INSTRUMENTATION_OVERHEAD.md`.
+Five paired local-ext4 model-load trials also established model-weight cache
+state immediately before deserialization: cold files were 0% resident and
+warm files 100% resident, with process `read_bytes` of 988 MB cold versus
+zero warm. Paired model-load time was 0.553 s slower cold (MAD 0.056 s, range
+0.497–0.833 s); readiness and first-token differences overlapped. See
+`experiments/research/MODEL_CACHE.md` for checksums and raw cohort location.
+On Qwen2.5-7B, the same verified cache procedure measured a +4.333 s paired
+cold model-load penalty (MAD 0.193 s, range 4.126–4.631 s) across five pairs;
+cold runs read 15.23 GB and warm runs read zero. First-token differences
+still overlapped zero.
 
 The bounded, process-isolated CPU contention pilot is specified in
 `experiments/research/CPU_CONTENTION.md`.

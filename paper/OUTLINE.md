@@ -48,8 +48,8 @@ measurement and one application-queue localization case, not general
   holdout verifies a 5 GiB resident helper allocation and phase-local kernel
   memory.high events. Timing-only, independent PSI threshold and the engine
   each score 5 TP/0 FP/10 TN/0 FN; perfect-score bootstrap intervals are
-  degenerate, and the engine shows no incremental advantage. Paired
-  a five-pair startup-runner ablation measured median paired readiness
+  degenerate, and the engine shows no incremental advantage. A five-pair
+  startup-runner ablation measured median paired readiness
   overhead of 8.75% (range -1.23–24.53%) and first-token overhead of 1.41%
   (range -14.21–2.30%); cache state remained unknown and the spread prevents a
   stable-cost claim. Full diagnostic-engine overhead remains unmeasured. On a
@@ -64,6 +64,21 @@ measurement and one application-queue localization case, not general
   warm versus 21.808 ms uncompiled. This second model supports a narrow
   compile-cache replication, still on one guest and not an end-to-end serving
   result.
+
+  A separate five-pair local-ext4 model-weight cache cohort established the
+  state immediately before deserialization with per-file mincore checks. Cold
+  trials were 0% resident before and 100% resident after load; warm trials
+  were 100% resident before and after. Process `read_bytes` during model load
+  was 988,098,560 B cold and 0 B warm. Paired model-load time was +0.553 s
+  cold (MAD 0.056 s, range +0.497–+0.833 s). Readiness differences ranged
+  -0.527–+3.890 s and first-token differences -0.889–+0.435 ms, so cache
+  localization is supported for model-load time only. A second five-pair
+  Qwen2.5-7B cohort verified 0% cold and 100% warm pre-load residency across
+  all four shards; cold model loads read 15.23 GB versus zero bytes warm.
+  Paired cold-minus-warm model-load time was +4.333 s (MAD 0.193 s,
+  range +4.126–+4.631 s). First-token paired differences spanned
+  -0.735–+0.732 ms. The result generalizes the cache-localized model-load
+  shift to 7B on this guest, while first-token latency remains overlapping.
 
 | Held-out method | TP | FP | TN | FN | Precision | Recall | F1 | FPR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|

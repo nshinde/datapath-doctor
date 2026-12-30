@@ -195,15 +195,117 @@ def evaluate(development_dir: Path, holdout_dir: Path, schema_path: Path,
     }
 
 
+def evaluate_current_controls(cohort_dir: Path, schema_path: Path,
+                              bootstrap_seed: int = 4401) -> dict:
+    """Fit on randomized healthy baseline trials and score treatment/recovery."""
+    loaded = load_trials(cohort_dir, schema_path)
+    controls = [row for row in loaded if row["condition"] == "baseline"
+                and row["status"] == "completed" and row["model_load_s"] is not None]
+    scored = [row for row in loaded if row["condition"] != "baseline"]
+    engine_trials = [InferenceTrial(
+        phase_s={"model_load": row["model_load_s"]},
+        signals={"cgroup_memory_psi_some_fraction": Signal(
+            row["cgroup_memory_psi_some_fraction"], "cgroup memory PSI / model_load duration",
+            status="observed" if row["cgroup_memory_psi_some_fraction"] is not None else "missing",
+            unit="fraction",
+        )}, trial_id=row["run_id"],
+    ) for row in controls]
+    bands = fit_baseline(engine_trials)
+    timing_band = bands["phase.model_load"]
+    pressure_band = bands["signal.cgroup_memory_psi_some_fraction"]
+    healthy_psi = [row["cgroup_memory_psi_some_fraction"] for row in controls
+                   if row["cgroup_memory_psi_some_fraction"] is not None]
+    psi_threshold = max(healthy_psi) if healthy_psi else None
+    for row in scored:
+        trial = InferenceTrial(
+            phase_s={"model_load": row["model_load_s"]} if row["model_load_s"] is not None else {},
+            signals={"cgroup_memory_psi_some_fraction": Signal(
+                row["cgroup_memory_psi_some_fraction"], "cgroup memory PSI / model_load duration",
+                status="observed" if row["cgroup_memory_psi_some_fraction"] is not None else "missing",
+                unit="fraction",
+            )}, trial_id=row["run_id"],
+        )
+        finding = next((item for item in diagnose(trial, bands)
+                        if item.category == "memory_model_load"), None)
+        row["predictions"] = {
+            "phase_timing_only": bool(row["model_load_s"] is not None and
+                                       timing_band.is_high_outlier(row["model_load_s"])),
+            "independent_psi_threshold": bool(
+                psi_threshold is not None and
+                row["cgroup_memory_psi_some_fraction"] is not None and
+                row["cgroup_memory_psi_some_fraction"] > psi_threshold
+            ),
+            "evidence_engine_memory_root_candidate": bool(
+                finding and finding.classification == "root_cause_candidate"
+            ),
+        }
+        row["engine_finding"] = ({
+            "classification": finding.classification,
+            "confidence": finding.confidence,
+            "evidence": dict(finding.evidence),
+        } if finding else None)
+    methods = {}
+    for name, key in (("phase_timing_only", "phase_timing_only"),
+                      ("independent_psi_threshold", "independent_psi_threshold"),
+                      ("evidence_engine", "evidence_engine_memory_root_candidate")):
+        methods[name] = _metrics(scored, key)
+        methods[name]["block_bootstrap_95pct"] = _bootstrap(scored, key, bootstrap_seed)
+    positives = [row for row in scored if row["ground_truth_pressure"]]
+    methods["evidence_engine"]["top_1_localization_accuracy"] = (
+        sum(row["predictions"]["evidence_engine_memory_root_candidate"] for row in positives)
+        / len(positives) if positives else None
+    )
+    methods["evidence_engine"]["abstention_rate"] = (
+        sum(not row["predictions"]["evidence_engine_memory_root_candidate"] for row in scored)
+        / len(scored) if scored else None
+    )
+    methods["evidence_engine"]["positive_abstention_rate"] = (
+        sum(not row["predictions"]["evidence_engine_memory_root_candidate"] for row in positives)
+        / len(positives) if positives else None
+    )
+    return {
+        "evaluation_type": "current_control_memory_pressure_localization",
+        "cohort": str(cohort_dir),
+        "calibration_control_count": len(controls),
+        "scored_trial_count": len(scored),
+        "heldout_ground_truth_positive_count": len(positives),
+        "calibration": {
+            "phase_model_load_robust_band": vars(timing_band),
+            "cgroup_memory_psi_robust_band": vars(pressure_band),
+            "independent_psi_threshold_max_healthy": psi_threshold,
+            "engine_rule": "elevated model_load phase AND elevated aligned cgroup_memory_psi_some_fraction; robust baseline band multiplier 3.5",
+        },
+        "methods": methods,
+        "online_detection_latency_ms": None,
+        "limitations": [
+            "Five randomized baseline trials calibrate the same cohort; only fault and recovery trials are scored.",
+            "The result is a control-based treatment evaluation, not an independent cross-cohort holdout.",
+            "Ground truth requires verified helper RSS and phase-local memory.high events; PSI is detector evidence, not the treatment label.",
+            "The independent threshold and evidence engine use the same PSI sensor and require replication before claiming incremental value.",
+            "This evaluates startup model loading on one A100 guest and does not measure serving sessions or online detection latency.",
+        ],
+        "trials": scored,
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--development", type=Path, required=True)
-    parser.add_argument("--holdout", type=Path, required=True)
+    parser.add_argument("--development", type=Path)
+    parser.add_argument("--holdout", type=Path)
+    parser.add_argument("--current-controls", type=Path,
+                        help="evaluate a cohort using its baseline trials for control-only calibration")
     parser.add_argument("--schema", type=Path, default=Path(__file__).resolve().parents[2]
                         / "experiments/research/experiment-record.schema.json")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
-    result = evaluate(args.development, args.holdout, args.schema)
+    if args.current_controls is not None:
+        if args.development is not None or args.holdout is not None:
+            parser.error("--current-controls cannot be combined with --development/--holdout")
+        result = evaluate_current_controls(args.current_controls, args.schema)
+    elif args.development is not None and args.holdout is not None:
+        result = evaluate(args.development, args.holdout, args.schema)
+    else:
+        parser.error("provide --current-controls or both --development and --holdout")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     print(args.output)

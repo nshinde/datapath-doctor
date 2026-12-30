@@ -26,3 +26,6 @@ htmlcov/
 .DS_Store
 .idea/
 .vscode/
+
+# Large raw GPU datasets copied to a developer workstation for offline analysis
+research_artifacts/local-only/

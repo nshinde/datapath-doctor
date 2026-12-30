@@ -4,6 +4,60 @@ Last updated: 2026-12-30 UTC. Active branch: `research/inference-diagnostics`.
 No allocation extension, additional provisioning, merge, or paper submission
 has been performed.
 
+## 2026-12-30 termination-preparation and offline checkpoint
+
+- The current A100 remains reachable through the trusted SSH key. The
+  persistent filesystem is mounted at `/lambda/nfs/datapath-doctor-research`.
+  The GPU reported 0% utilization and 0 MiB use before backup; no model,
+  vLLM, video, or calibration workload was active.
+- Audited all 1,023 experiment manifests under
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29`. All 1,023 pass
+  schema/semantic checks and all 2,608 distinct referenced artifacts match
+  their declared SHA-256 values (10,323,289 bytes checked). Audit report SHA256:
+  `b78e46cf509fe4f04c96aac533d7c821e9c8ac7876a82969930dd4fde76bb866`.
+- One earlier failed vLLM attempt had an obsolete artifact role that was not
+  accepted by the current schema. The original manifest was preserved as
+  `manifest.before-schema-role-fix.json`; only that metadata role was changed
+  to `other` in `manifest.json`, with original and corrected hashes recorded
+  in `manifest-role-repair.txt`. The failed server run remains a failed run.
+- Persistent storage already contains the 28 GiB public-model tree, the 438
+  MiB research Python environment, and the isolated 9.6 GiB vLLM environment.
+  A pre-termination backup copied the 18 GiB temporary model staging tree
+  (including its 256 MiB unique input payload), the complete 2.2 GiB
+  `/home/ubuntu/.cache` tree, environment freezes, lock file, environment
+  manifest, and audit report to
+  `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/backups/pretermination-2026-12-30/`.
+  Both temporary Qwen model copies passed their recorded SHA-256 checks.
+  `BACKUP-SHA256SUMS` covers the backup files; its own SHA256 is
+  `7f0011eb7c2439e42636554fc35bb902c60c791401b696c43b9c52c88c60cda0`.
+- Copied four complete adaptive-calibration development/held-out cohorts, both
+  complete vLLM run directories (including unsuccessful attempts), the
+  environment manifests, lock file, audit report, and backup checksum index
+  to the Mac at `research_artifacts/local-only/a100-2026-12-30/`. All 203
+  copied run manifests validate locally. A 684-file SHA-256 inventory is
+  `LOCAL-COPY-SHA256SUMS` (inventory SHA256
+  `6adb5b523b8888531ed6361185219045cd2567e5b4cf33dd94bfd629011474a7`). This
+  local-only directory is ignored by Git and remains available for offline
+  analysis.
+- Re-ran the chronological adaptive evaluator locally from the copied raw
+  cohorts. Both 0.5B and 7B outputs matched the archived GPU evaluation across
+  all methods, paired effects, fault-delivery counts, and source-summary
+  hashes. Recomputed JSON hashes exactly match the persistent values:
+  0.5B `7d5a766aaae221c67a74ee9147fce1460ca85dad7542514d4a6b64fc1830818a`,
+  7B `e236eb1d1c89cf0a7005ecf1afc3a5c65b96a78245f6774e082abeb347c146c4`.
+- The offline replay exposed absolute A100 run paths in cohort summaries.
+  Added `resolve_run_directory` to use a relocated cohort's unchanged trial
+  directory basename when the recorded absolute path is unavailable. The
+  evaluator now replays copied cohorts without editing their raw data or
+  manifests. Added two regression tests. `DISTRIBUTED_EXPERIMENT_FRAMEWORK.md`
+  records a future multi-GPU/multi-node design only; it is not an implemented
+  or evaluated distributed runner.
+- The offline cohort relocation tests pass. Full local regression: 251 passed,
+  2 optional skips. Full A100 regression after syncing the portability fix:
+  253 passed. The moved datasets were replayed locally and produced byte-for-
+  byte matching evaluation JSON hashes. A final A100 process/GPU check is
+  still required before the termination verdict.
+
 ## 2026-12-30 A100 and serving checkpoint
 
 - The user verified/trusted the current A100 SSH host key. The existing instance

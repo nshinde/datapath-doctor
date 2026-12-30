@@ -1,4 +1,4 @@
-from experiments.research.combined_inference_evaluation import evaluate
+from experiments.research.combined_inference_evaluation import evaluate, resolve_run_directory
 
 
 def baseline_row(index):
@@ -78,3 +78,20 @@ def test_combined_evaluator_rejects_same_development_and_holdout():
         assert "independent" in str(exc)
     else:
         raise AssertionError("expected independent-cohort validation")
+
+
+def test_resolve_run_directory_supports_relocated_complete_cohort(tmp_path):
+    cohort = tmp_path / "cohort-copy"
+    trial = cohort / "01-cpu-run-id"
+    trial.mkdir(parents=True)
+    resolved = resolve_run_directory(cohort, "/lambda/old/runs/01-cpu-run-id")
+    assert resolved == trial
+
+
+def test_resolve_run_directory_rejects_missing_relocated_trial(tmp_path):
+    try:
+        resolve_run_directory(tmp_path / "cohort-copy", "/lambda/old/runs/missing")
+    except FileNotFoundError as exc:
+        assert "cohort-local path" in str(exc)
+    else:
+        raise AssertionError("expected missing relocated trial to fail")

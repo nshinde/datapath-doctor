@@ -25,7 +25,7 @@ from datapath_doctor.inference_calibration import (
 )
 from datapath_doctor.inference_diagnostics import InferenceTrial, Signal, diagnose, fit_baseline
 from datapath_doctor.experiment_evidence import sha256_file
-from experiments.research.combined_inference_evaluation import load_holdout
+from experiments.research.combined_inference_evaluation import load_holdout, resolve_run_directory
 
 
 def _utc_seconds(value: str) -> float:
@@ -56,7 +56,7 @@ def _load_ordered_trials(cohort_dir: Path, schema_path: Path) -> tuple[dict, lis
     ordered = []
     contexts = []
     for item in summary["trials"]:
-        run_dir = Path(item["run_dir"])
+        run_dir = resolve_run_directory(cohort_dir, item["run_dir"])
         parent_path = run_dir / "manifest.json"
         parent = json.loads(parent_path.read_text())
         child_paths = list((run_dir / "model-runs").glob("*/manifest.json"))

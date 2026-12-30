@@ -15,6 +15,24 @@ from datapath_doctor.inference_diagnostics import (
 CONDITIONS = ("baseline", "storage", "cpu", "combined", "recovery")
 
 
+def resolve_run_directory(cohort_dir: Path, recorded_path: str | Path) -> Path:
+    """Resolve a cohort row's run path locally or after moving the cohort.
+
+    Experiment summaries preserve the absolute path used on the A100. When a
+    complete cohort directory is copied to another machine, its trial folder
+    basename remains stable and is resolved relative to that local cohort.
+    """
+    recorded = Path(recorded_path)
+    if recorded.is_dir():
+        return recorded
+    relocated = Path(cohort_dir) / recorded.name
+    if relocated.is_dir():
+        return relocated
+    raise FileNotFoundError(
+        f"trial directory is absent at recorded path and cohort-local path: {recorded}"
+    )
+
+
 def _load_summary(path: Path) -> dict:
     summary_path = Path(path) / "cohort-summary.json"
     summary = json.loads(summary_path.read_text())
@@ -42,7 +60,7 @@ def load_baseline(path: Path, schema_path: Path) -> dict:
     for item in summary["results"]:
         if item["status"] != "completed":
             raise ValueError("no-fault baseline cohort has a failed run")
-        run_dir = Path(item["run_dir"])
+        run_dir = resolve_run_directory(Path(path), item["run_dir"])
         manifest_path = run_dir / "manifest.json"
         manifest = json.loads(manifest_path.read_text())
         validate_record(manifest, schema, run_dir)
@@ -69,7 +87,7 @@ def load_holdout(path: Path, schema_path: Path) -> dict:
     rows = []
     model_info = None
     for item in summary["trials"]:
-        run_dir = Path(item["run_dir"])
+        run_dir = resolve_run_directory(Path(path), item["run_dir"])
         parent_path = run_dir / "manifest.json"
         parent = json.loads(parent_path.read_text())
         validate_record(parent, schema, run_dir)
@@ -98,6 +116,7 @@ def load_holdout(path: Path, schema_path: Path) -> dict:
             raise ValueError("held-out child lacks successful model-load timing")
         signals = child_raw.get("phase_system_signals", {}).get("model_load", {})
         rows.append({"block": block, "condition": condition,
+                     "run_dir": str(run_dir),
                      "cpu_treatment_verified": bool(raw["cpu_helper"]["verified"]),
                      "storage_treatment_verified": bool(raw["storage_helper"]["verified"]),
                      "model_load_s": float(phase["total_duration_s"]),

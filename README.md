@@ -747,6 +747,10 @@ holdouts, calibration drift results, current-control evaluation, and remaining
 diagnostic limitations are in `experiments/research/COMBINED_CONTENTION.md`.
 Combined CPU and storage helper limits, isolation, cleanup and independent
 delivery checks are documented in `experiments/research/COMBINED_CONTENTION.md`.
+The proposed multi-GPU and multi-node experiment stages, telemetry contract,
+clock-error handling, and failure tests are specified in
+`experiments/research/DISTRIBUTED_EXPERIMENT_FRAMEWORK.md`; this is a design
+plan and has not been implemented or measured.
 
 ## Development
 

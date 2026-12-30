@@ -18,6 +18,29 @@ blocks produce 30 requests and
 preserve individual trial records plus a cohort raw file. Failed trials remain
 in the run directory.
 
+## A100 result
+
+The corrected five-block run `daab2e1e7b3a474db33b5adbb96d1f3d` completed all
+15 trials and 30 one-token requests. Baseline queue-wait median/MAD/range was
+77/11/37–93 microseconds; burst was 9.604/9.563/0.037–20.084 milliseconds;
+recovery was 71/15/39–120 microseconds. The burst's end-to-end latency was
+29.104/9.493/19.256–38.991 ms, while service wall time (19.190/0.271/
+18.802–20.205 ms) and CUDA event interval (19.111/0.224/18.746–20.036 ms)
+remained similar to baseline. Every burst block had exactly one request
+arriving while an earlier request remained in flight; baseline and recovery
+had no overlap. This is direct evidence of application FIFO queue delay. It
+does not indicate GPU saturation: the CUDA execution interval stayed stable.
+
+The raw artifact SHA-256 is
+`8f7d103fc0179e1966ca01fe4aa2e3a6af07b0cb5ce20c695f6e0e10f5be3586`.
+`datapath_doctor.inference_queue_analysis` validates the manifest, hashes and
+balanced block labels, then reports condition distributions and paired
+block-level differences. The initial queue launch failed before trials because
+of a stale synchronization reference; that failed run is preserved. An early
+full run collected all requests but used a racy queue-depth field, so its raw
+data is retained but excluded from the primary queue-overlap result. The
+primary result uses enqueue/completion overlap reconstructed from timestamps.
+
 The only treatment is two simultaneous arrivals to the single FIFO worker.
 Isolation is one model process, one GPU worker, two client threads and a queue
 capacity of two. Processes exit after the cohort; no system or cgroup settings

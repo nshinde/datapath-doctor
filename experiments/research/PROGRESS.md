@@ -370,3 +370,20 @@ has been performed.
   bottlenecks, repeated video generation, held-out diagnostic metrics and
   instrumentation overhead remain outstanding; the research evaluation is
   incomplete.
+- Added a bounded two-client FIFO queue runner, then fixed and regression-tested
+  synchronization and overlap telemetry before using the primary cohort. The
+  A100 final-code suite passed 187 tests. Five balanced Qwen2.5-0.5B blocks
+  completed all 15 trials and 30 requests. Baseline, burst and recovery
+  queue-wait median/MAD/ranges were respectively 77/11/37–93 microseconds,
+  9.604/9.563/0.037–20.084 ms, and 71/15/39–120 microseconds. Every burst
+  block independently showed one later request arriving while an earlier
+  request was in flight; baseline and recovery had no overlap. CUDA event
+  execution remained near 19 ms in all conditions, so this localizes the added
+  latency to application FIFO queueing rather than slower device execution.
+  Primary artifacts are under persistent
+  `runs/inference-queue/daab2e1e7b3a474db33b5adbb96d1f3d/`; raw SHA-256 is
+  `8f7d103fc0179e1966ca01fe4aa2e3a6af07b0cb5ce20c695f6e0e10f5be3586`.
+  A first corrected-code launch failed before trials from a stale barrier
+  reference and is preserved. A preceding completed run's racy queue-depth
+  field is explicitly excluded from primary inference. Added a validating
+  paired-block analyzer; its final-code regression run is pending.

@@ -5,6 +5,7 @@ from experiments.research.run_inference_queue_cohort import (
     distribution,
     outstanding_requests_ahead,
 )
+from datapath_doctor.inference_queue_analysis import analyze_raw
 
 
 def test_balanced_order_contains_each_condition_once_per_block():
@@ -32,3 +33,27 @@ def test_request_overlap_is_reconstructed_from_enqueue_and_completion_times():
         {"enqueued_ns": 70, "completed_ns": 90},
     ]
     assert outstanding_requests_ahead(records) == [0, 1, 0]
+
+
+def test_analysis_requires_balanced_verified_queue_overlap():
+    trials = []
+    for block in (1, 2):
+        for condition in CONDITIONS:
+            ahead = [0, 1] if condition == "burst" else [0, 0]
+            requests = [
+                {"output_tokens": 1, "outstanding_requests_ahead_at_enqueue": count,
+                 "queue_wait_s": 0.01 * count, "end_to_end_latency_s": 0.02 + 0.01 * count,
+                 "service_wall_s": 0.02, "cuda_event_execution_s": 0.019}
+                for count in ahead
+            ]
+            trials.append({"block": block, "condition": condition, "requests": requests})
+    summary = analyze_raw({"trials": trials})
+    assert summary["validation"]["burst_overlap_verified_in_every_block"] is True
+    assert summary["paired_block_differences"]["burst_minus_baseline"]["queue_wait_s"]["median"] == 0.005
+    trials.pop()
+    try:
+        analyze_raw({"trials": trials})
+    except ValueError as error:
+        assert "every block" in str(error)
+    else:
+        raise AssertionError("incomplete cohort should be rejected")

@@ -4,6 +4,7 @@ from experiments.research.run_memory_allocation_cohort import (
     balanced_order,
     cgroup_snapshot,
     memory_helper_script,
+    model_cli_args,
     verified_helper_rss,
 )
 
@@ -47,3 +48,12 @@ def test_helper_self_rss_remains_valid_after_bounded_helper_exits():
     observed, verified = verified_helper_rss(None, {"vmrss_bytes": rss}, "fault")
     assert observed == rss
     assert verified is True
+
+
+def test_memory_cohort_default_model_preserves_existing_0_5b_workload():
+    assert model_cli_args("/models/qwen", "Qwen/Qwen2.5-0.5B", "rev", "auth") == [
+        "--model-dir", "/models/qwen", "--model", "Qwen/Qwen2.5-0.5B",
+        "--model-revision", "rev", "--device", "cuda:0", "--dtype", "float16",
+        "--budget-authorization", "auth",
+    ]
+    assert model_cli_args("/models/qwen", "Qwen/Qwen2.5-7B", "rev", "auth")[3] == "Qwen/Qwen2.5-7B"

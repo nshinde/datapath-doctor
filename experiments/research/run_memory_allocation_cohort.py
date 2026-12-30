@@ -128,6 +128,12 @@ def system_snapshot():
             "memory_psi": psi_snapshot("/proc/pressure/memory")}
 
 
+def model_cli_args(model_dir, model_id, revision, authorization):
+    return ["--model-dir", str(Path(model_dir).resolve()), "--model", model_id,
+            "--model-revision", revision, "--device", "cuda:0", "--dtype", "float16",
+            "--budget-authorization", authorization]
+
+
 def process_rss_bytes(pid):
     try:
         for line in Path(f"/proc/{pid}/status").read_text().splitlines():
@@ -346,6 +352,7 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--model-dir", type=Path, required=True)
+    p.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     p.add_argument("--model-revision", required=True)
     p.add_argument("--model-python", type=Path, required=True)
     p.add_argument("--output-root", type=Path, required=True)
@@ -387,9 +394,8 @@ def main(argv=None):
     cohort_id = uuid.uuid4().hex
     cohort = output_root / cohort_id
     cohort.mkdir(parents=True, exist_ok=False)
-    model_args = ["--model-dir", str(args.model_dir.resolve()), "--model", "Qwen/Qwen2.5-0.5B",
-                  "--model-revision", args.model_revision, "--device", "cuda:0", "--dtype", "float16",
-                  "--budget-authorization", args.budget_authorization]
+    model_args = model_cli_args(args.model_dir, args.model, args.model_revision,
+                                args.budget_authorization)
     order = balanced_order(args.repetitions, args.seed)
     results = []
     print(f"Cohort: {cohort}", flush=True)

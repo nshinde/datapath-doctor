@@ -1,9 +1,13 @@
-from experiments.research.run_compile_cache_cohort import balanced_order, cache_snapshot
+import json
+import sys
+import subprocess
+
+from experiments.research import run_compile_cache_cohort as runner
 
 
 def test_compile_cache_order_balances_baseline_and_keeps_cold_before_warm():
-    order = balanced_order(5, 73021)
-    assert order == balanced_order(5, 73021)
+    order = runner.balanced_order(5, 73021)
+    assert order == runner.balanced_order(5, 73021)
     assert len(order) == 15
     for block in range(1, 6):
         current = [condition for run_block, condition in order if run_block == block]
@@ -16,9 +20,29 @@ def test_cache_snapshot_records_files_and_stable_tree_digest(tmp_path):
     cache.mkdir()
     (cache / "kernel.bin").write_bytes(b"compiled kernel")
     (cache / "metadata.json").write_text('{"version": 1}')
-    first = cache_snapshot(cache)
-    second = cache_snapshot(cache)
+    first = runner.cache_snapshot(cache)
+    second = runner.cache_snapshot(cache)
     assert first == second
     assert first["file_count"] == 2
     assert first["bytes"] == len(b"compiled kernel") + len('{"version": 1}')
     assert first["tree_sha256"]
+
+
+def test_trial_preserves_child_failure_without_raw_output(tmp_path, monkeypatch):
+    def failed_child(command, **kwargs):
+        assert "--budget-authorization" in command
+        return subprocess.CompletedProcess(command, 2, "", "argparse failure")
+
+    monkeypatch.setattr(runner.subprocess, "run", failed_child)
+    monkeypatch.setattr(runner.subprocess, "check_output", lambda *args, **kwargs: "a" * 40)
+    cohort = tmp_path / "cohort"
+    cohort.mkdir()
+    result = runner.run_trial("baseline", 1, cohort, tmp_path / "model",
+                              runner.Path(sys.executable), tmp_path / "cache",
+                              "unit-test authorization")
+    trial_dir = runner.Path(result["run_dir"])
+    assert result["status"] == "failed"
+    assert (trial_dir / "raw.json").is_file()
+    assert (trial_dir / "stderr.log").read_text() == "argparse failure"
+    manifest = json.loads((trial_dir / "manifest.json").read_text())
+    assert manifest["status"] == "failed"

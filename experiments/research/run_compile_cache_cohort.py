@@ -165,7 +165,8 @@ def run_trial(condition, block, cohort, model_dir, model_python, cache_base,
     cache_dir = cache_base / f"block-{block:02d}" if condition in {"cold", "warm"} else None
     command = [str(model_python), str(Path(__file__).resolve()), "--internal-trial",
                "--condition", condition, "--block", str(block), "--run-id", run_id,
-               "--run-dir", str(run), "--model-dir", str(model_dir)]
+               "--run-dir", str(run), "--model-dir", str(model_dir),
+               "--budget-authorization", authorization]
     if cache_dir:
         command.extend(["--cache-dir", str(cache_dir)])
     env = dict(os.environ)
@@ -191,6 +192,8 @@ def run_trial(condition, block, cohort, model_dir, model_python, cache_base,
         "run_id": run_id, "condition": condition, "status": "failed",
         "error": "child process exited without raw.json",
     }
+    if not raw_path.exists():
+        write_json(raw_path, raw)
     status = "completed" if proc.returncode == 0 and raw.get("status") == "completed" else "failed"
     manifest = {
         "schema_version": "1.0", "run_id": run_id, "status": status,
@@ -214,7 +217,7 @@ def run_trial(condition, block, cohort, model_dir, model_python, cache_base,
                                     "cache_files_before": ((raw.get("cache_before") or {}).get("file_count")),
                                     "cache_files_after": ((raw.get("cache_after") or {}).get("file_count"))}},
         "fault_injection": {"enabled": False, "kind": None, "parameters": {},
-                            "authorization": authorization, "isolation": "one sequential inference process per trial",
+                            "authorization": "not_applicable", "isolation": "one sequential inference process per trial",
                             "rollback": "trial process exited; no host-wide settings changed"},
         "artifacts": [{"path": name, "role": role, "sha256": sha256_file(run / name)}
                       for name, role in (("raw.json", "raw_output"),

@@ -580,8 +580,14 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   `torch.compile`, and an available A100. No `cuda-checkpoint` or
   `nvidia-snapshot` executable was found; application GPU-state restore was
   not exercised because no compatible checkpoint interface was identified. A
-  reproducible cold/warm compile-cache cohort and unit tests are implemented;
-  the A100 run has not started.
+  reproducible cold/warm compile-cache cohort is implemented. Its first launch
+  `e1e1bb563d894bdd99222878830195a4` stopped before model execution because
+  the launcher omitted a required child authorization argument; stderr is
+  preserved and no GPU measurement was produced. The runner now forwards the
+  argument and creates a failed manifest when a child exits without raw data.
+  The A100 suite passed at `b42215a` (`210 passed`); local tests for the
+  failure-preservation fix pass (`3 passed`); full suites and a fresh cohort
+  remain pending.
 
 ## Current outstanding work
 

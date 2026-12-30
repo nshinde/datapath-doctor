@@ -27,6 +27,12 @@ The environment preflight found PyTorch 2.7.0, CUDA 12.8, Triton 3.3.0,
 but it does not by itself establish application GPU-state checkpoint/restore
 support; no restore experiment is claimed.
 
+The first cohort launch `e1e1bb563d894bdd99222878830195a4` stopped before any
+model workload because the child CLI did not receive its required
+authorization argument. Its stderr is retained on the persistent filesystem;
+it contains no performance result. The launcher now passes that argument and
+creates a failed raw record and manifest if a child exits before telemetry.
+
 ## Reproduction
 
 ```bash

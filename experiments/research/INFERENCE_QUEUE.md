@@ -35,7 +35,14 @@ The raw artifact SHA-256 is
 `8f7d103fc0179e1966ca01fe4aa2e3a6af07b0cb5ce20c695f6e0e10f5be3586`.
 `datapath_doctor.inference_queue_analysis` validates the manifest, hashes and
 balanced block labels, then reports condition distributions and paired
-block-level differences. The initial queue launch failed before trials because
+block-level differences. Across the five paired block medians, burst-minus-
+baseline queue wait was +9.617 ms (MAD 0.087 ms, range +9.531–+9.984 ms).
+Burst-minus-baseline CUDA event difference was +0.050 ms (MAD 0.039 ms,
+range -0.233–+0.155 ms). Recovery-minus-baseline queue wait was +0.003 ms
+(MAD 0.011 ms, range -0.017–+0.022 ms). The analysis JSON SHA-256 is
+`4071f84e3ce95e5d68d7382736e6ba0d7f666691196e4fcd77e8619286f05d3e`.
+
+The initial queue launch failed before trials because
 of a stale synchronization reference; that failed run is preserved. An early
 full run collected all requests but used a racy queue-depth field, so its raw
 data is retained but excluded from the primary queue-overlap result. The

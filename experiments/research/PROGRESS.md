@@ -386,4 +386,10 @@ has been performed.
   A first corrected-code launch failed before trials from a stale barrier
   reference and is preserved. A preceding completed run's racy queue-depth
   field is explicitly excluded from primary inference. Added a validating
-  paired-block analyzer; its final-code regression run is pending.
+  paired-block analyzer. The final A100 suite passed 188 tests, and the
+  analyzer validated the manifest, request records and raw SHA-256. Paired
+  burst-minus-baseline queue wait was +9.617 ms (MAD 0.087 ms, range
+  +9.531–+9.984 ms); paired CUDA event difference was +0.050 ms (MAD
+  0.039 ms, range -0.233–+0.155 ms). Recovery-minus-baseline queue wait was
+  +0.003 ms (MAD 0.011 ms, range -0.017–+0.022 ms). The checked analysis JSON
+  SHA-256 is `4071f84e3ce95e5d68d7382736e6ba0d7f666691196e4fcd77e8619286f05d3e`.

@@ -523,9 +523,12 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
 - The Qwen2.5-7B CPU cohort attempt is preserved as a failure: its first
   recovery startup exceeded the 30-second target cap under two-CPU affinity
   before phase data was written. It is excluded from effects and accuracy.
-  Local regression was `203 passed, 2 skipped`; A100 regression was `205
-  passed` before the latest report-only evaluator change. Re-run both suites at
-  final validation.
+  The latest full regression suites passed locally (`203 passed, 2 skipped`)
+  and on A100 (`205 passed`). The final persistent-filesystem audit validated
+  409/409 manifests and all 1,129 referenced artifact hashes with zero errors;
+  status counts were 390 completed and 19 failed, including all preserved
+  timeout/setup failures. No run remains labeled running. GPU is idle after
+  cleanup; the instance remains available for subsequent authorized work.
 
 ## Current outstanding work
 

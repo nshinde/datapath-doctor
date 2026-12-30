@@ -62,6 +62,41 @@ The data verify that direct reads reached the same guest block device, but do
 not establish that storage contention delayed this cached model load or
 support a storage root-cause diagnosis.
 
+## Controlled-cache five-block replication
+
+The replacement-instance cohort
+`b3a94cae9cb84b208e3e609b197c15ac` completed all 15 randomized startup trials
+(seed 7304). Before every run, only the model weight file received
+`POSIX_FADV_DONTNEED`. In all 15 model-load phases, task `read_bytes` increased
+by 988,098,560 bytes, while the model weight file is 988,097,824 bytes. This
+independently confirms that the weight data were fetched from storage in each
+trial; it does not claim all other model files were cold. All five storage
+fault helpers completed exactly 536,870,912 direct-read bytes, matched by
+helper `read_bytes` and guest device-sector deltas.
+
+Model-load seconds (median / MAD / min–max) were 4.3920 / 0.0234 /
+4.3432–4.5570 at baseline, 4.3803 / 0.0263 / 4.3270–4.4296 under fault, and
+4.3836 / 0.0236 / 4.3599–4.4220 in recovery. Paired fault-minus-baseline
+differences were -0.1767, +0.0375, +0.0507, -0.0612 and -0.0416 seconds;
+their median was -0.0416 s (MAD 0.0791 s, range -0.1767 to +0.0507 s). The
+five-block results show no consistent startup slowdown under this bounded
+local-device contention. The fault is independently confirmed, and the model
+weights were read each trial, but these data do not support a storage
+root-cause candidate for model-load latency. This result is limited to one
+model, host, device path and fault intensity; it is not a held-out accuracy
+estimate.
+
+The committed analysis command validates supervisor manifests and their
+artifact hashes before recomputing distributions and paired differences:
+
+```bash
+PYTHONPATH=src python -m datapath_doctor.storage_contention_analysis \
+  --cohort-dir /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/storage-contention/b3a94cae9cb84b208e3e609b197c15ac
+```
+
+Its output is `analysis.json` in the cohort directory, SHA-256
+`a7a98016711757e54b97505157d7949435bfd54236af0bc6c748ff1c1646fc59`.
+
 The corrected cohort consumed 1 GiB of helper reads. A prior five-block
 unsuccessful cohort, `f9b25f3e164a46819c3f371160acf4b9`, is retained: all five
 helpers read one 256 MiB pass, then failed at EOF because the helper did not

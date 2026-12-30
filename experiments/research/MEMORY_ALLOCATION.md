@@ -168,3 +168,21 @@ PYTHONPATH=src /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/b
   --holdout /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-heldout-5g/<cohort-id> \
   --output /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-heldout-5g/evaluation.json
 ```
+
+The held-out cohort `d68f30c4ca4d4ab09dd0224f15ee83f9` completed all 15
+trials. All five helper RSS checks and all five phase-local kernel
+`memory.high` event checks passed. Fault model-load median/MAD/range was
+4.5897/0.0631/4.5266–4.6854 s; paired fault-minus-baseline was +0.1997 s
+(MAD 0.0485, range +0.0442–+0.2536). Phase cgroup PSI fractions were
+0.0417–0.0557 and event deltas were 2,244–2,444; all ten healthy controls had
+zero PSI and zero events. With calibration frozen from ten development
+baseline/recovery trials, phase-timing-only, independent PSI threshold and
+the evidence engine each scored 5 TP/0 FP/10 TN/0 FN. All had precision,
+recall and F1 of 1.0 and FPR 0.0; the engine had top-1 localization 1.0 and
+positive abstention 0. The five-block bootstrap intervals are degenerate at
+these perfect scores. The evidence engine did not improve on either simpler
+baseline in this evaluation. Online detection latency and paired
+instrumentation overhead were not measured. Evaluation SHA-256 is
+`60164d3477829256d24ebc6cb9235111acc71d48e295a667be8a5f67bc62eb74`;
+distribution analysis SHA-256 is
+`13ef75443a40056e08650f582514b0e3ea9aafbbafda34926421c246bab1ddf1`.

@@ -640,9 +640,14 @@ guest-visible cache calibration runner and its conservative interpretation
 are described in `STORAGE_OBSERVABILITY.md`; attached virtiofs cache states
 remain unknown because guest mincore, task `read_bytes`, and block counters do
 not expose a reliable fetch signal there. The initial baseline-calibrated
-inference candidate engine is described in `INFERENCE_DIAGNOSTICS.md`. It is
-not yet evaluated for diagnostic accuracy; fault-injection runs require
-explicit authorization and independent subsystem telemetry.
+inference candidate engine is described in `INFERENCE_DIAGNOSTICS.md`. Small
+five-block held-out evaluations now cover single-worker Qwen queueing,
+per-process CPU contention, and phase-aligned Qwen2.5-0.5B memory pressure on
+one A100 guest. The memory holdout scored 5 TP/0 FP/10 TN/0 FN for
+phase-timing-only, independent PSI threshold, and the engine; the engine did
+not outperform those comparators. Five positives and ten controls do not
+establish broad diagnostic accuracy, and online detection latency plus paired
+instrumentation overhead remain unmeasured.
 
 The bounded, process-isolated CPU contention pilot is specified in
 `experiments/research/CPU_CONTENTION.md`.
@@ -654,8 +659,8 @@ The pageable/pinned H2D pilot and its host-delay control are described in
 The independently verified local-ext4 direct-read storage-contention pilot,
 including its two-block limits and unsuccessful helper attempt, is documented
 in `experiments/research/STORAGE_CONTENTION.md`.
-The process-bounded memory-allocation cohort and separate PSI/cgroup pressure
-criteria are documented in `experiments/research/MEMORY_ALLOCATION.md`.
+The process-bounded memory-pressure cohort, held-out evaluation and PSI/cgroup
+interpretation are documented in `experiments/research/MEMORY_ALLOCATION.md`.
 The bounded two-client FIFO inference queue cohort and its CUDA-event timing
 boundaries are documented in `experiments/research/INFERENCE_QUEUE.md`.
 Combined CPU and storage helper limits, isolation, cleanup and independent

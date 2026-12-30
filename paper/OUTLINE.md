@@ -44,8 +44,18 @@ measurement and one application-queue localization case, not general
   root-cause false positives among ten baseline/recovery trials; timing-only
   made two false positives and an independent dual-threshold baseline made
   one. Development localization was four of five. These small cohorts do not
-  establish broad generalization. Paired instrumentation-overhead measurement
-  remains incomplete.
+  establish broad generalization. A five-block Qwen2.5-0.5B memory-pressure
+  holdout verifies a 5 GiB resident helper allocation and phase-local kernel
+  memory.high events. Timing-only, independent PSI threshold and the engine
+  each score 5 TP/0 FP/10 TN/0 FN; perfect-score bootstrap intervals are
+  degenerate, and the engine shows no incremental advantage. Paired
+  instrumentation-overhead measurement remains incomplete.
+
+| Held-out method | TP | FP | TN | FN | Precision | Recall | F1 | FPR |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Phase timing only | 5 | 0 | 10 | 0 | 1.00 | 1.00 | 1.00 | 0.00 |
+| Independent PSI threshold | 5 | 0 | 10 | 0 | 1.00 | 1.00 | 1.00 | 0.00 |
+| Evidence engine | 5 | 0 | 10 | 0 | 1.00 | 1.00 | 1.00 | 0.00 |
 
 ## Draft system design and methodology (verified implementation only)
 
@@ -74,7 +84,13 @@ causes abstention; a slow lifecycle interval without localization remains a
 symptom. The queueing rule accepts timestamp-reconstructed outstanding
 requests as occupancy evidence. It has been exercised against a controlled
 application-queue condition, but the other subsystem rules and overall
-diagnostic accuracy remain unevaluated against held-out fault labels.
+diagnostic accuracy remain unevaluated against broad held-out fault labels.
+The memory-pressure rule requires an elevated model-load phase and aligned
+cgroup memory PSI. Fault labels are independently verified by helper RSS and
+kernel memory.high events during model loading. In a held-out cohort of five
+positive and ten healthy baseline/recovery trials, all three comparisons
+match; this evaluates the rule but does not show an advantage over timing-only
+or a simple PSI threshold.
 
 On the A100 guest, ext4 task I/O counters and mincore agreed for a dedicated
 file after per-file cache advice and a subsequent warm read. On virtiofs,
@@ -88,6 +104,10 @@ Completed cohorts use balanced baseline, fault/burst and recovery blocks where
 appropriate, with independent evidence such as helper process I/O, device
 sectors, memory PSI/events, request enqueue/completion timestamps and CUDA
 events. The queue analysis reports paired block differences and full ranges.
+The memory-pressure cohort synchronizes the target at the model-load boundary,
+waits for independently verified helper RSS, then samples cgroup PSI and
+memory.high event counters across model loading. Memory limits are isolated to
+a temporary user-systemd cgroup; no base session or host-wide controls change.
 For a queue-only held-out comparison, the 0.5B development run calibrates
 robust phase and occupancy bands; a separate five-block run uses a distinct
 prompt fingerprint and seed. The evaluator compares timing-only, an

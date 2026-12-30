@@ -555,7 +555,27 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   fault-minus-baseline was +0.2715 s (MAD 0.0897, range +0.0724–+0.3999).
   Analysis SHA-256 is
   `726b9ae49f52eeecd22c4842eef5f64efd8dacb8cf18f6163c3e97b81adaaf03`.
-  These remain development data; held-out evaluation is not yet run.
+- Separate held-out cohort `d68f30c4ca4d4ab09dd0224f15ee83f9` completed all
+  15 trials at commit `053a8dd`; all five helper allocations and all five
+  phase-local kernel high-event treatments were verified. Fault model-load
+  median/MAD/range was 4.5897/0.0631/4.5266–4.6854 s; paired
+  fault-minus-baseline was +0.1997 s (MAD 0.0485, range +0.0442–+0.2536).
+  Fault phase PSI fraction was 0.0417–0.0557 and high events 2,244–2,444;
+  all ten controls had zero PSI and zero high events. Frozen calibration used
+  only ten development baseline/recovery trials: model-load robust band
+  median 4.4322 s, MAD 0.01483 s, multiplier 3.5; maximum-healthy PSI
+  threshold 0.0. Phase-timing-only, independent PSI threshold and the engine
+  each scored 5 TP/0 FP/10 TN/0 FN (precision/recall/F1 1.0; FPR 0); engine
+  top-1 localization 1.0 and positive abstention 0. Five-block bootstrap
+  intervals are degenerate at these perfect scores and do not establish broad
+  accuracy. The engine did not outperform either baseline on this cohort.
+  Online detection latency and instrumentation overhead were not measured.
+  Evaluation SHA-256 is
+  `60164d3477829256d24ebc6cb9235111acc71d48e295a667be8a5f67bc62eb74`;
+  held-out distribution analysis SHA-256 is
+  `13ef75443a40056e08650f582514b0e3ea9aafbbafda34926421c246bab1ddf1`.
+- Full suite passed locally after evaluator addition (`206 passed, 2 skipped`)
+  and on A100 (`208 passed`).
 - Added a frozen held-out evaluator that calibrates only on development
   baseline/recovery trials, compares phase-timing-only, independent PSI
   threshold and the evidence engine, and defines treatment ground truth using
@@ -584,9 +604,10 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   simultaneous causes.
 - Additional held-out fault categories and models; broader top-k localization
   and online detection-latency assessment; paired instrumentation overhead.
-- Run and report the frozen five-block held-out memory-pressure evaluation;
-  report paired instrumentation overhead separately because the startup
-  cohort has only instrumented runs.
+- Extend memory-pressure severity and workload/model coverage to test whether
+  cross-layer localization adds value beyond the phase-timing and PSI
+  threshold baselines; report paired instrumentation overhead separately
+  because the startup cohort has only instrumented runs.
 - Broader session lengths, queue arrival patterns and serving implementations;
   compile-cache and checkpoint/restore evaluation; stronger per-process CPU
   and GPU/storage telemetry.

@@ -31,6 +31,16 @@ def _p95(values):
     return ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
 
 
+def _distribution(values):
+    values = [float(value) for value in values if value is not None]
+    if not values:
+        return {"count": 0, "median": None, "mad": None, "min": None, "max": None}
+    median = statistics.median(values)
+    return {"count": len(values), "median": median,
+            "mad": statistics.median(abs(value - median) for value in values),
+            "min": min(values), "max": max(values)}
+
+
 def evaluate_trials(development, heldout, *, bootstrap_samples=20000, seed=719):
     baseline = [row for row in development if row["condition"] == "baseline"]
     if len(baseline) < 5 or len({row["block"] for row in baseline}) < 5:
@@ -132,6 +142,24 @@ def evaluate_trials(development, heldout, *, bootstrap_samples=20000, seed=719):
                 values[int(0.975 * (len(values) - 1))],
             ]
 
+    condition_distributions = {}
+    for condition in ("baseline", "fault", "recovery"):
+        selected = [row for row in heldout if row["condition"] == condition]
+        condition_distributions[condition] = {
+            "model_load_s": _distribution(row["model_load_s"] for row in selected),
+            "process_runnable_wait_fraction": _distribution(
+                row["process_runnable_wait_fraction"] for row in selected),
+        }
+    by_pair = {block: {row["condition"]: row for row in heldout if row["block"] == block}
+               for block in block_names}
+    paired = {}
+    for condition in ("fault", "recovery"):
+        paired[condition + "_minus_baseline"] = {
+            metric: _distribution(by_pair[block][condition][metric] -
+                                  by_pair[block]["baseline"][metric] for block in block_names)
+            for metric in ("model_load_s", "process_runnable_wait_fraction")
+        }
+
     return {
         "development_baseline_trials": len(baseline),
         "heldout_trials": len(heldout),
@@ -146,6 +174,8 @@ def evaluate_trials(development, heldout, *, bootstrap_samples=20000, seed=719):
             "independent_process_runnable_wait_p95": wait_threshold,
         },
         "metrics": metrics,
+        "heldout_condition_distributions": condition_distributions,
+        "heldout_paired_block_differences": paired,
         "heldout_engine_classifications": {
             condition: {classification: outcomes[(condition, classification)]
                         for classification in ("root_cause_candidate", "contributing_factor",

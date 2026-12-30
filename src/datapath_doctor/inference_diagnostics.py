@@ -134,7 +134,8 @@ def diagnose(trial: InferenceTrial, baseline: Mapping[str, RobustBand]) -> list[
          "Restore phase is elevated with independent restore I/O evidence."),
         ("device_execution", "device_execute", ("cuda_event_device_s", "gpu_util_fraction"),
          "Device execution phase is elevated with CUDA or GPU utilization evidence."),
-        ("queueing", "queue_wait", ("active_requests", "queue_depth"),
+        ("queueing", "queue_wait", ("active_requests", "queue_depth",
+                                     "outstanding_requests_ahead"),
          "Request queue wait is elevated with independent queue occupancy evidence."),
     )
     for category, phase, corroborators, summary in rules:

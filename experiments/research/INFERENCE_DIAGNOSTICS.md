@@ -29,7 +29,7 @@ development baseline and multiplier before held-out evaluation.
 | compile | compile-cache miss or compiler work | compile candidate |
 | restore | restore I/O wait or task storage fetch | restore candidate |
 | device execution | CUDA event interval or GPU utilization | device-execution candidate |
-| request queue wait | active requests or queue depth | queueing candidate |
+| request queue wait | active requests, queue depth, or timestamp-reconstructed outstanding requests ahead | queueing candidate |
 
 With an elevated phase and observed subsystem signals that remain normal, the
 engine reports a symptom with insufficient evidence; missing or unsupported
@@ -53,6 +53,17 @@ precision, recall, F1, false-positive rate, top-k accuracy, detection latency,
 abstention performance, or overhead until approved intervention/recovery
 trials and independent subsystem measurements exist. Do not tune the rule set
 on held-out data.
+
+The five-block two-client Qwen cohort now records request enqueue, dequeue and
+completion times independently of CUDA-event execution. The burst condition
+showed one request arriving behind an in-flight request in every block; paired
+queue-wait increase was 9.617 ms median while paired CUDA-event change was
+0.050 ms median and included zero. The rule accepts
+`outstanding_requests_ahead` as independent occupancy evidence, so this known
+application-level queue can be localized without attributing the latency to
+the GPU. This is rule integration against one controlled queue condition, not
+a held-out cross-layer diagnostic evaluation; broad metrics and combined-fault
+localization remain outstanding.
 
 The Qwen startup runner records CUDA stream-event intervals for model
 transfer, warmup and first-token operations, alongside host wall time and

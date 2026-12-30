@@ -117,3 +117,19 @@ def test_abnormal_subsystem_signal_without_phase_slowdown_is_factor():
     candidate = next(item for item in findings if item.category == "cpu_model_load")
     assert candidate.classification == "contributing_factor"
 
+
+def test_verified_request_overlap_localizes_queue_wait_without_gpu_claim():
+    trials = [InferenceTrial(
+        {"queue_wait": value, "device_execute": 0.019},
+        {"outstanding_requests_ahead": Signal(0.0, "enqueue_completion_timestamps", "observed", "requests")},
+    ) for value in (0.00004, 0.00005, 0.00006, 0.00007, 0.00008)]
+    baseline = fit_baseline(trials)
+    findings = diagnose(InferenceTrial(
+        {"queue_wait": 0.02, "device_execute": 0.019},
+        {"outstanding_requests_ahead": Signal(1.0, "enqueue_completion_timestamps", "observed", "requests")},
+    ), baseline)
+    queueing = next(item for item in findings if item.category == "queueing")
+    assert queueing.classification == "root_cause_candidate"
+    assert queueing.evidence["corroborating_signals"] == ["outstanding_requests_ahead"]
+    assert all(item.category != "device_execution" for item in findings)
+

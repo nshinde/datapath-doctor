@@ -85,10 +85,6 @@ def serve_trial(torch, model, tokenizer, inputs, condition, block, trial_id):
                                 daemon=True) for i in range(2)]
     for thread in clients:
         thread.start()
-    ready.wait(timeout=5)
-    # Hold the single worker until both clients have enqueued, making the burst
-    # queue depth ground truth independent of which client thread wins a race.
-    submitted.wait(timeout=5)
 
     records = []
     worker_errors = []

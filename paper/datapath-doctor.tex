@@ -29,9 +29,13 @@ include a controlled single-worker queue experiment, and three CogVideoX-2B
 generations completed. Two-client bursts added 9.617 ms and 11.853 ms median
 paired queue wait for the 0.5B and 7B models, respectively, while CUDA-event
 execution remained similar to baseline. These observations support one
-application-level localization result, not general diagnostic accuracy.
-Held-out evaluation, combined-fault localization, and paired
-instrumentation-overhead measurement remain incomplete.
+application-level localization result, not general diagnostic accuracy. In a
+separate five-positive held-out queue cohort, both the evidence engine and an
+independent threshold baseline detected all positives without false alarms;
+timing-only produced one false positive. The threshold baseline matched the
+engine, and the small, single-workload holdout does not establish general
+diagnostic value. Paired instrumentation-overhead measurement remains
+incomplete.
 \end{abstract}
 
 \section{Introduction}
@@ -200,17 +204,28 @@ faults. This is a documented sensor-localization miss, not held-out accuracy.
 The input to the rule excludes helper CPU time, which serves only as
 independent ground truth.
 
-The comparisons will include phase-timing-only and independent-threshold
-baselines. Planned metrics are precision, recall, F1, false-positive rate,
-top-$k$ localization accuracy, abstention rate, and detection latency.
-Instrumentation overhead will be measured with paired instrumented and
-uninstrumented runs. Distributions and uncertainty intervals will be reported
-alongside all failures and exclusions. No diagnostic accuracy or overhead
-result is available yet.
+For queue-rule development, the 0.5B development cohort supplies five
+independent baseline blocks. The separate held-out cohort uses a distinct
+prompt fingerprint and seed and contains five balanced blocks, 30 requests,
+and five observed burst-overlap positives. The comparison freezes development
+calibration and includes a robust phase-timing band, a p95 wait threshold
+paired with a calibrated occupancy outlier, and the evidence engine. Timing-only
+gave 5 TP, 1 FP, 24 TN, and 0 FN (precision 0.833, recall 1.0, F1 0.909, FPR
+0.040). The independent threshold and evidence engine each gave 5 TP, 0 FP,
+25 TN, and 0 FN, with top-1 queue localization 1.0 and zero engine abstention
+on positives. Correctly detected positive queue-wait proxy median/MAD/range
+was 18.904/0.125/18.721--20.493 ms; this is not onset-to-alert latency. The
+five-block bootstrap interval for perfect methods is degenerate because no
+resampled block changes their classifications. Thus the simple threshold
+matches the engine on this narrow queue task, and the five positives provide
+weak uncertainty information. This result is not an overall diagnostic
+accuracy estimate. Additional held-out fault categories and paired
+instrumented/uninstrumented runs are still needed.
 
 \section{Limitations}
-The inference rules have one controlled queue-localization case but no held-out
-accuracy evaluation. Current runs do not include aligned time-series telemetry
+The inference rules have one narrow held-out queue evaluation, but no
+cross-layer held-out accuracy evaluation across fault categories. Current runs
+do not include aligned time-series telemetry
 for every storage, CPU, memory, CUDA, GPU utilization, and lifecycle signal.
 Guest-side virtiofs observability does
 not reveal host cache state or physical request latency. One guest-visible

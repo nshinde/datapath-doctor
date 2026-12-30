@@ -35,8 +35,12 @@ contention increased model-load time but system-wide CPU PSI did not
 corroborate it; the current rule missed all five CPU-only cases and returned
 symptoms on four of five combined cases. These results establish controlled
 measurement and one application-queue localization case, not general
-diagnostic accuracy. Held-out evaluation and paired instrumentation-overhead
-measurement remain incomplete.
+  diagnostic accuracy. In one five-positive held-out queue cohort, the
+  evidence engine and independent threshold comparator each detected all five
+  positives without a false positive; timing-only made one false positive.
+  The threshold baseline matched the evidence engine, and five positives are
+  too few to claim useful generalization. Paired instrumentation-overhead
+  measurement remains incomplete.
 
 ## Draft system design and methodology (verified implementation only)
 
@@ -79,11 +83,16 @@ Completed cohorts use balanced baseline, fault/burst and recovery blocks where
 appropriate, with independent evidence such as helper process I/O, device
 sectors, memory PSI/events, request enqueue/completion timestamps and CUDA
 events. The queue analysis reports paired block differences and full ranges.
-The full inference comparison still requires a frozen development set,
-held-out conditions, phase-timing-only and independent-threshold baselines,
-precision, recall, F1, false-positive rate, top-$k$ localization, abstention,
-detection latency, and paired instrumentation overhead. These diagnostic
-metrics are not yet reported.
+For a queue-only held-out comparison, the 0.5B development run calibrates
+robust phase and occupancy bands; a separate five-block run uses a distinct
+prompt fingerprint and seed. The evaluator compares timing-only, an
+independent wait-plus-occupancy threshold, and the evidence engine, reporting
+request-level precision, recall, F1, FPR, top-1 queue localization, abstention,
+and block-bootstrap intervals. The queue-only metrics do not establish overall
+diagnostic accuracy: the held-out set has five positives, one model, one guest,
+and one application FIFO, and a simple independent threshold matches the
+engine. Additional fault categories, instrumentation overhead, and broader
+generalization remain to be evaluated.
 
 ## Outline
 
@@ -101,9 +110,9 @@ metrics are not yet reported.
    recovery, instrumentation overhead, timing-only/threshold baselines,
    held-out thresholds and uncertainty.
 5. Training results: existing archived data below, then fresh replication.
-6. Inference results: queue localization on 0.5B and 7B, storage and memory
-   negative/unsupported evidence, repeated video feasibility, then held-out
-   cross-layer evaluation when completed.
+6. Inference results: queue localization on 0.5B and 7B, held-out queue metrics
+   with narrow scope, storage and memory negative/unsupported evidence, and
+   repeated video feasibility.
 7. Limitations and threats to validity: nonrepresentative explicit-read loader,
    cache variability, phase overlap, hardware and workload diversity, ground
    truth, instrumentation perturbation, no native NFS/RDMA or production claim

@@ -531,20 +531,38 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   cleanup; the instance remains available for subsequent authorized work.
 
 - Memory-pressure follow-up: three attempts with a temporary user-systemd
-  scope (`memory.high=6 GiB`, `memory.max=10 GiB`, swap disabled) are retained
-  as failures. Allocation and cgroup pressure were observed during helper
-  execution, but the first lacked phase synchronization and the next two
-  timed out while waiting for the throttled helper. In the synchronized
-  attempt, model-load cgroup PSI remained zero. No memory-pressure effect on
-  model loading is claimed. The runner now starts the helper at the target's
-  model-load marker, enforces a 30-second helper deadline, waits the full
-  helper window, and records cgroup PSI/events around the phase. A no-op scope
-  preflight verified the revised `memory.high=7 GiB`, `memory.max=10 GiB`,
-  swap-disabled limits. The corresponding five-block development cohort is
-  pending; its manifest and all ineffective trials will be retained.
-- Source at `3586697` passed the A100 regression suite (`207 passed`). After
-  the helper wait adjustment, focused local memory-runner tests passed (`4
-  passed`); the full local suite still needs a rerun.
+  scope (`memory.high=6 GiB`, `memory.max=10 GiB`, swap disabled) remain
+  preserved as failures. Allocation and cgroup pressure were observed during
+  helper execution, but they did not yield usable synchronized model-load
+  evidence. A 7 GiB attempt `946022be01ee4a03a74e008cb3e8abef` completed its
+  baseline and marked its first fault failed: helper RSS reached about 5.6
+  GiB but missed the requested 6 GiB criterion. Its model-load phase still
+  recorded 2,155 high events and 0.151 seconds of PSI, but it is excluded from
+  complete treatment results. One detached-service launch was interrupted
+  before finalization; its child manifest was changed from `running` to
+  schema-validated `failed`, with no raw phase artifact. All failures remain
+  preserved.
+- The revised protocol uses a 5 GiB helper and 7 GiB/10 GiB/zero-swap
+  temporary cgroup. The target waits at the model-load boundary until helper
+  RSS verifies allocation; phase telemetry is sampled after release. Runner
+  continues all balanced trials after failure. The development cohort
+  `ec83fbb411c640238fa4c6ff3688bb9e` completed all 15 trials. Fault RSS
+  median/MAD/range was 5,384,507,392/4,096/5,384,499,200–5,384,609,792 bytes.
+  All five fault phases had 2,050–2,434 cgroup `memory.high` events and PSI
+  fractions 0.0494–0.0665; all ten controls had zero. Model-load median/MAD/
+  range was 4.4269/0.0137/4.4132–4.5303 s baseline, 4.7197/0.0760/
+  4.6027–4.8217 s fault, and 4.4372/0.0100/4.4152–4.4812 s recovery. Paired
+  fault-minus-baseline was +0.2715 s (MAD 0.0897, range +0.0724–+0.3999).
+  Analysis SHA-256 is
+  `726b9ae49f52eeecd22c4842eef5f64efd8dacb8cf18f6163c3e97b81adaaf03`.
+  These remain development data; held-out evaluation is not yet run.
+- Added a frozen held-out evaluator that calibrates only on development
+  baseline/recovery trials, compares phase-timing-only, independent PSI
+  threshold and the evidence engine, and defines treatment ground truth using
+  verified helper RSS plus kernel `memory.high` events (not PSI). Focused local
+  tests pass (`14 passed` across the new evaluator, memory analysis and
+  diagnostic tests). Full local and A100 suites for this evaluator revision
+  are pending; A100 at `91535bd` passed `207 tests`.
 - The first revised 7 GiB cohort `946022be01ee4a03a74e008cb3e8abef` is
   incomplete and preserved on the persistent filesystem. Baseline block 1
   completed; fault block 1 was marked failed because the 6 GiB helper request
@@ -566,10 +584,9 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   simultaneous causes.
 - Additional held-out fault categories and models; broader top-k localization
   and online detection-latency assessment; paired instrumentation overhead.
-- Analyze and, if warranted by development telemetry, hold out a bounded
-  cgroup memory-pressure cohort. The earlier 4 GiB allocation did not create
-  pressure on this 223 GiB-available guest; three 6 GiB cgroup attempts did
-  not produce a usable synchronized model-load result.
+- Run and report the frozen five-block held-out memory-pressure evaluation;
+  report paired instrumentation overhead separately because the startup
+  cohort has only instrumented runs.
 - Broader session lengths, queue arrival patterns and serving implementations;
   compile-cache and checkpoint/restore evaluation; stronger per-process CPU
   and GPU/storage telemetry.

@@ -105,11 +105,11 @@ systemd-run --user --scope --collect \
   --model-dir /home/ubuntu/inference-research/models/Qwen2.5-0.5B \
   --model-revision 060db6499f32faf8b98477b0a26969ef7d8b9987 \
   --model-python /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
-  --repetitions 5 --seed 91201 --cpus 0 1 \
+  --repetitions 5 --seed 91207 --cpus 0 1 \
   --memory-high-bytes 7516192768 --memory-max-bytes 10737418240 \
   --memory-swap-max-bytes 0 \
   --budget-authorization "user-authorized bounded cgroup memory-pressure cohort" \
-  --output-root /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-development
+  --output-root /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-development-5g
 ```
 
 Three initial attempts under `MemoryHigh=6G` are preserved as failed runner
@@ -131,3 +131,40 @@ pressure overlapped the phase, but not a completed treatment under the
 predeclared allocation criterion. The next protocol reduces the request to
 5 GiB and adds a release barrier so loading begins only after RSS confirms
 allocation; all balanced trials continue even if one fails.
+
+The five-block development cohort `ec83fbb411c640238fa4c6ff3688bb9e`
+completed all 15 trials. Every fault helper reached median RSS
+5,384,507,392 bytes (MAD 4,096; range 5,384,499,200–5,384,609,792). All five
+fault model-load phases recorded cgroup `memory.high` events (2,050–2,434)
+and cgroup PSI `some` fractions from 0.0494 to 0.0665; controls recorded zero
+phase PSI and zero high events. Model-load median/MAD/ranges were
+4.4269/0.0137/4.4132–4.5303 s at baseline,
+4.7197/0.0760/4.6027–4.8217 s under fault, and
+4.4372/0.0100/4.4152–4.4812 s in recovery. Paired fault-minus-baseline was
++0.2715 s (MAD 0.0897, range +0.0724–+0.3999). The validated analysis
+SHA-256 is `726b9ae49f52eeecd22c4842eef5f64efd8dacb8cf18f6163c3e97b81adaaf03`.
+These are development data. A separate held-out cohort is required; the
+frozen evaluator uses model-load PSI as detector evidence and verified helper
+RSS plus phase-local `memory.high` events as the treatment ground truth.
+
+## Held-out evaluation protocol
+
+Commit the evaluator before creating the holdout. It fits the engine's robust
+phase and PSI bands using only completed development baseline and recovery
+trials. It compares (1) phase-timing-only outlier detection, (2) a separate
+threshold on phase-local cgroup PSI calibrated to the maximum healthy
+development value, and (3) the cross-layer engine requiring both elevated
+model-load duration and elevated aligned cgroup PSI. Ground truth requires
+the injected trial to have verified helper RSS and at least one kernel
+`memory.high` event during model loading; PSI is not used for this label.
+Report trial-level confusion metrics and five-block bootstrap intervals.
+Online detection latency and paired instrumentation overhead are not measured
+by this startup cohort.
+
+```bash
+PYTHONPATH=src /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
+  experiments/research/memory_pressure_evaluation.py \
+  --development /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-development-5g-attached/ec83fbb411c640238fa4c6ff3688bb9e \
+  --holdout /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-heldout-5g/<cohort-id> \
+  --output /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-heldout-5g/evaluation.json
+```

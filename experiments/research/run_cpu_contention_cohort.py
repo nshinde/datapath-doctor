@@ -8,6 +8,7 @@ resource-setting changes.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -214,10 +215,13 @@ def run_trial(condition, block, model_args, output_root, cpus):
                      "model_provenance": model_args[model_args.index("--model-revision") + 1],
                      "parameters": {"condition": condition, "balanced_block": block,
                                     "target_cpu_affinity": cpus,
+                                    "prompt_sha256": hashlib.sha256(
+                                        model_args[model_args.index("--prompt") + 1].encode()).hexdigest(),
+                                    "prompt_characters": len(model_args[model_args.index("--prompt") + 1]),
                                     "storage_cache_condition": "unknown"}},
         "fault_injection": fault_record(condition, cpus),
         "artifacts": [],
-        "resource_use": {"budget_authorization": "existing user-approved six-hour GPU allocation",
+        "resource_use": {"budget_authorization": model_args[model_args.index("--budget-authorization") + 1],
                          "duration_seconds": duration, "cpu_hours": None, "gpu_hours": None,
                          "memory_peak_bytes": child_record.get("resource_use", {}).get("memory_peak_bytes") if child_record else None},
         "limitations": [
@@ -247,6 +251,7 @@ def main(argv=None):
     parser.add_argument("--model-dir", type=Path, required=True)
     parser.add_argument("--model", default="Qwen/Qwen2.5-0.5B")
     parser.add_argument("--model-revision", required=True)
+    parser.add_argument("--prompt", default="Datapath diagnostics begin with")
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--budget-authorization", required=True)
     parser.add_argument("--repetitions", type=int, default=5)
@@ -273,6 +278,7 @@ def main(argv=None):
     cohort_dir.mkdir(parents=True, exist_ok=False)
     model_args = ["--model-dir", str(args.model_dir.resolve()),
                   "--model", args.model, "--model-revision", args.model_revision,
+                  "--prompt", args.prompt,
                   "--device", "cuda:0", "--dtype", "float16",
                   "--budget-authorization", args.budget_authorization]
     plan = balanced_order(args.repetitions, args.seed)

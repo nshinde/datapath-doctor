@@ -3,6 +3,7 @@ from experiments.research.run_inference_queue_cohort import (
     SPACED_ARRIVAL_S,
     balanced_order,
     distribution,
+    outstanding_requests_ahead,
 )
 
 
@@ -22,3 +23,12 @@ def test_distribution_reports_median_mad_and_range():
     assert distribution([1, 2, 100]) == {
         "count": 3, "median": 2.0, "mad": 1.0, "min": 1.0, "max": 100.0,
     }
+
+
+def test_request_overlap_is_reconstructed_from_enqueue_and_completion_times():
+    records = [
+        {"enqueued_ns": 10, "completed_ns": 50},
+        {"enqueued_ns": 20, "completed_ns": 60},
+        {"enqueued_ns": 70, "completed_ns": 90},
+    ]
+    assert outstanding_requests_ahead(records) == [0, 1, 0]

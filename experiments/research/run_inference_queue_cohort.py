@@ -49,6 +49,13 @@ def distribution(values):
             "min": min(values), "max": max(values)}
 
 
+def outstanding_requests_ahead(records):
+    """Count prior accepted requests not completed at each enqueue timestamp."""
+    ordered = sorted(records, key=lambda item: item["enqueued_ns"])
+    return [sum(previous["completed_ns"] > item["enqueued_ns"] for previous in ordered[:index])
+            for index, item in enumerate(ordered)]
+
+
 def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
 
@@ -71,7 +78,7 @@ def serve_trial(torch, model, tokenizer, inputs, condition, block, trial_id):
             if delay:
                 time.sleep(delay)
             item = {"request_id": request_id, "enqueued_ns": time.perf_counter_ns(),
-                    "queue_depth_at_enqueue": requests.qsize(), "done": threading.Event()}
+                    "done": threading.Event()}
             requests.put(item, timeout=5)
             item["done"].wait(timeout=20)
             if "error" in item:
@@ -123,12 +130,12 @@ def serve_trial(torch, model, tokenizer, inputs, condition, block, trial_id):
     server.join(timeout=20)
     if client_errors or worker_errors or len(records) != 2 or server.is_alive():
         raise RuntimeError(f"queue trial incomplete: records={len(records)}, clients={client_errors}, worker={worker_errors}")
-    records.sort(key=lambda value: value["request_id"])
+    records.sort(key=lambda value: value["enqueued_ns"])
     result = []
-    for item in records:
+    for item, ahead in zip(records, outstanding_requests_ahead(records)):
         result.append({
             "request_id": item["request_id"],
-            "queue_depth_at_enqueue": item["queue_depth_at_enqueue"],
+            "outstanding_requests_ahead_at_enqueue": ahead,
             "queue_wait_s": (item["dequeued_ns"] - item["enqueued_ns"]) / 1e9,
             "end_to_end_latency_s": (item["completed_ns"] - item["enqueued_ns"]) / 1e9,
             "service_wall_s": (item["completed_ns"] - item["dequeued_ns"]) / 1e9,
@@ -136,7 +143,7 @@ def serve_trial(torch, model, tokenizer, inputs, condition, block, trial_id):
             "output_tokens": item["output_tokens"],
         })
     return {"block": block, "condition": condition, "requests": result,
-            "queue_depth_peak": max(r["queue_depth_at_enqueue"] for r in result),
+            "outstanding_requests_ahead_peak": max(r["outstanding_requests_ahead_at_enqueue"] for r in result),
             "spaced_arrival_s": delayed}
 
 

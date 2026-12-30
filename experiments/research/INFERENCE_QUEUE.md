@@ -11,7 +11,10 @@ For each request the runner records enqueue, dequeue and completion-derived
 queue wait, service wall time and end-to-end latency. CUDA events bracket the
 one-token forward/generation interval and completion is synchronized before
 recording it. Report device execution separately from host queue and completion
-times. Each request must return one token. Five blocks produce 30 requests and
+times. `outstanding_requests_ahead_at_enqueue` is reconstructed from enqueue
+and completion timestamps; it counts accepted earlier requests that had not
+completed when the request arrived. Each request must return one token. Five
+blocks produce 30 requests and
 preserve individual trial records plus a cohort raw file. Failed trials remain
 in the run directory.
 

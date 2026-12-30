@@ -308,6 +308,15 @@ overhead was 6.28%, with a five-block percentile-bootstrap 95\% interval of
 span zero and remain broad. These results measure the startup telemetry bundle
 and do not quantify complete diagnostic-engine cost.
 
+We also replay-benchmarked the post-phase decision computation over ten 7B
+fault/recovery telemetry records, with 5,000 calls per method. Median/p95/p99
+per-call time was 20.22/25.19/31.64 microseconds for the evidence engine,
+0.59/0.61/0.66 microseconds for phase timing, and 0.20/0.21/0.23 microseconds
+for the independent PSI threshold. The engine's per-trial median bootstrap
+95\% interval was 19.87--24.83 microseconds. This measures computation after
+phase completion, not fault-onset-to-alert latency, telemetry collection, or
+serving integration.
+
 A later balanced Qwen2.5-0.5B combined CPU/storage holdout tested calibration
 transport across time on the same A100. All 25 target starts completed, and
 independent helper counters confirmed all ten CPU and ten storage treatments.

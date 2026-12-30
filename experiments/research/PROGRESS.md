@@ -953,8 +953,32 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   `/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/instrumentation-overhead-7b/a63aff2a55114b7e9151e1fc92c658e2/`.
   Cohort SHA-256 `62d2b2d2bd9a14f3b93d382348f0b62653500f0951bbf1309b99c9f425fa531a`;
   paired analysis `1cb51d253675ebaf507e8741b9ec3ac4ae10e41415b0ae0081fcb885f8f9650e`.
-- After the analysis-tool change, local regression passed 233 tests with 2
-  skipped; the latest A100 suite passed 235 tests with system plugin autoload
+- After the analysis-tool change, local regression passed 235 tests with 2
+  skipped; the latest A100 suite passed 237 tests with system plugin autoload
   disabled. The two local skips are optional torch-dependent tests; both ran
   and passed on the A100. GPU is idle at 0% and 0 MiB with no remaining
   experiment worker.
+
+## Post-phase decision computation benchmark
+
+- Added `benchmark_diagnostic_decision.py` and regression coverage for direct
+  script invocation. The tool validates and replays the 7B memory cohort,
+  fitting from its five baseline controls, then times phase-only, PSI-only and
+  evidence-engine computation after telemetry objects already exist.
+- The first direct A100 launch failed before reading trials because the script
+  import path omitted the repository root. No benchmark sample was taken. The
+  path was fixed, `--help` direct invocation was regression-tested, and the
+  successful run below uses the corrected commit.
+- Each method was called 5,000 times for each of ten fault/recovery records.
+  Per-call median/p95/p99 was 20.22/25.19/31.64 microseconds for the engine,
+  0.59/0.61/0.66 microseconds for phase timing, and 0.20/0.21/0.23
+  microseconds for PSI-only. The engine's median across ten trial-level
+  medians was 20.165 microseconds, with block-bootstrap 95% interval
+  19.871–24.830 microseconds. This measures post-phase computation only;
+  telemetry capture and onset-to-alert latency are not measured.
+- Persistent result is `decision-latency.json` in the 7B memory cohort;
+  SHA-256 `47e47db76947a67e00a72ffb143760fe12ac28ba7d348872d445d3393c616716`.
+  Commit `4918725` includes the direct-run import fix and its regression test.
+- Latest regression suites: local 235 passed, 2 optional torch tests skipped;
+  A100 237 passed, including both optional tests. The A100 shows 0% GPU and
+  0 MiB allocated with no experiment processes remaining.

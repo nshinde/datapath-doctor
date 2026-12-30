@@ -186,3 +186,14 @@ gave 4/0/5/1. The conjunction did not improve over the directly aligned PSI
 signal. This same-cohort control calibration is not an independent held-out
 estimate; it shows that supported subsystem evidence can be more informative
 than a conjunction when the large-model phase signal misses a verified fault.
+
+The post-phase decision path was replay-benchmarked on the ten fault/recovery
+trials from that 7B cohort, with 5,000 calls per method and telemetry objects
+constructed before timing. Per-call median/p95/p99 was 20.22/25.19/31.64
+microseconds for the evidence engine, 0.59/0.61/0.66 microseconds for phase
+timing, and 0.20/0.21/0.23 microseconds for the independent PSI threshold.
+The engine's ten per-trial medians had a block-bootstrap 95% interval of
+19.87–24.83 microseconds. This is rule computation after phase completion;
+fault-onset-to-alert latency, collection, serialization and serving integration
+remain unmeasured. The result does not convert offline evaluation into a live
+latency claim.

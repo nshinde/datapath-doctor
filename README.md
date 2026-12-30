@@ -679,6 +679,10 @@ establish a stable cost. A five-pair 7B extension measured +6.28% readiness
 overhead (block-bootstrap interval -14.90–+12.72%) and +0.69% first-token
 overhead (-3.15–+3.10%). Full diagnostic-engine overhead is still unmeasured;
 see `experiments/research/INSTRUMENTATION_OVERHEAD.md`.
+On those 7B telemetry records, post-phase decision computation took 20.22 us
+median for the evidence engine (per-trial bootstrap 95% interval 19.87–24.83 us),
+compared with 0.59 us for phase timing. This does not measure onset-to-alert
+latency or complete online engine overhead.
 Five paired local-ext4 model-load trials also established model-weight cache
 state immediately before deserialization: cold files were 0% resident and
 warm files 100% resident, with process `read_bytes` of 988 MB cold versus

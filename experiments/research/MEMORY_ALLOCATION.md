@@ -269,3 +269,22 @@ cross-model evaluation `bd286a2ad65a8f4a78e2a80613f0389a22186abf0fa4c6bc8572be03
 current-control evaluation `9681e365b8abf9f54b3020326a3cb3e7c58c294c726e03b7880733c7b0e9eb88`.
 Each JSON output has a matching SHA-256 sidecar; the evaluator validated all
 parent and child manifests and referenced artifacts.
+
+Post-phase decision computation was replay-benchmarked using the ten scored
+fault/recovery rows, with 5,000 repetitions per rule. Per-call median/p95/p99
+was 20.22/25.19/31.64 microseconds for the evidence engine, 0.59/0.61/0.66
+microseconds for phase timing, and 0.20/0.21/0.23 microseconds for the PSI
+threshold. Bootstrap 95% interval across the ten trial medians for the engine
+was 19.87–24.83 microseconds. The benchmark excludes telemetry capture,
+serialization, live serving, and fault-onset-to-alert latency. Its JSON SHA-256
+is `47e47db76947a67e00a72ffb143760fe12ac28ba7d348872d445d3393c616716`.
+
+Reproduce the timing analysis from the same validated cohort:
+
+```bash
+PYTHONPATH=src /lambda/nfs/datapath-doctor-research/inference-2026-12-29/.venv/bin/python \
+  experiments/research/benchmark_diagnostic_decision.py \
+  --cohort /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-7b/0f56a8248da34c2fb3732dca775d49a3 \
+  --iterations 5000 --warmup 250 --bootstrap-seed 9917 --bootstrap-draws 10000 \
+  --output /lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/memory-pressure-7b/0f56a8248da34c2fb3732dca775d49a3/decision-latency.json
+```

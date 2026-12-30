@@ -48,6 +48,11 @@ def _git(*args: str) -> str:
     return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
 
 
+def _interpreter_path(path: Path) -> Path:
+    """Normalize a path without resolving the venv interpreter symlink."""
+    return Path(os.path.abspath(path))
+
+
 def _free_port() -> int:
     with socket.socket() as handle:
         handle.bind(("127.0.0.1", 0))
@@ -89,7 +94,7 @@ def _metrics(base: str) -> dict:
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
-def _stream_request(base: str, prompt: str, max_tokens: int, started: float) -> dict:
+def _stream_request(base: str, prompt: str, max_tokens: int, group_started: float) -> dict:
     parsed = urlsplit(base + "/v1/completions")
     connection = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=120)
     result = {"status": "failed", "ttft_s": None, "end_to_end_s": None,
@@ -97,6 +102,7 @@ def _stream_request(base: str, prompt: str, max_tokens: int, started: float) -> 
               "completion_tokens": None, "output_chars": 0, "error": None}
     first_text_at = None
     previous_text_at = None
+    request_started = time.perf_counter()
     payload = json.dumps({"model": "datapath-doctor", "prompt": prompt,
                           "max_tokens": max_tokens, "temperature": 0,
                           "stream": True, "stream_options": {"include_usage": True}}).encode()
@@ -124,17 +130,18 @@ def _stream_request(base: str, prompt: str, max_tokens: int, started: float) -> 
                 result["output_chars"] += len(text)
                 if first_text_at is None:
                     first_text_at = now
-                    result["ttft_s"] = now - started
+                    result["ttft_s"] = now - request_started
+                    result["group_to_first_token_s"] = now - group_started
                 elif previous_text_at is not None:
                     result["stream_chunk_gaps_s"].append(now - previous_text_at)
                 previous_text_at = now
             usage = event.get("usage")
             if usage:
                 result["completion_tokens"] = usage.get("completion_tokens")
-        result["end_to_end_s"] = time.perf_counter() - started
+        result["end_to_end_s"] = time.perf_counter() - request_started
         result["status"] = "completed"
     except Exception as exc:
-        result["end_to_end_s"] = time.perf_counter() - started
+        result["end_to_end_s"] = time.perf_counter() - request_started
         result["error"] = f"{type(exc).__name__}: {exc}"
     finally:
         connection.close()
@@ -188,6 +195,12 @@ def _stop_server(process: subprocess.Popen) -> None:
 
 
 def run_cohort(args: argparse.Namespace) -> Path:
+    # Keep the venv path itself: resolving its python symlink escapes the venv
+    # and may select a system interpreter with no vLLM installation.
+    vllm_python = _interpreter_path(args.vllm_python)
+    vllm_version = subprocess.check_output(
+        [str(vllm_python), "-c", "import vllm; print(vllm.__version__)"],
+        text=True, timeout=30).strip()
     run_id = uuid.uuid4().hex
     output = args.output_root.resolve() / run_id
     if output == ROOT or ROOT in output.parents:
@@ -195,7 +208,6 @@ def run_cohort(args: argparse.Namespace) -> Path:
     output.mkdir(parents=True, exist_ok=False)
     started_at = _now()
     model_revision = args.model_revision
-    vllm_python = args.vllm_python.resolve()
     freeze_copy = output / "vllm-requirements.txt"
     if args.requirements_file:
         freeze_copy.write_bytes(args.requirements_file.read_bytes())
@@ -309,9 +321,11 @@ def run_cohort(args: argparse.Namespace) -> Path:
                    "dirty": _git("status", "--porcelain") != ""},
         "environment": {"os": platform.system(), "architecture": platform.machine(),
                         "hardware": {"gpu": "NVIDIA A100-SXM4-40GB"},
-                        "software": {"python": platform.python_version(),
-                                     "vllm": subprocess.check_output([str(vllm_python), "-c",
-                                        "import vllm; print(vllm.__version__)"], text=True).strip()}},
+                        "software": {"python": subprocess.check_output(
+                                         [str(vllm_python), "-c",
+                                          "import platform; print(platform.python_version())"],
+                                         text=True).strip(),
+                                     "vllm": vllm_version}},
         "workload": {"name": "vllm_localhost_single_and_burst_serving", "model": args.model,
                      "model_provenance": model_revision,
                      "command": ["python", "-m", "vllm.entrypoints.openai.api_server",

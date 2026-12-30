@@ -26,6 +26,41 @@ Datapath Doctor collector. Readiness and first-token timing still include
 framework and model behavior and should be interpreted as paired differences,
 not as a decomposition of individual instrumentation costs.
 
+## A100 result
+
+Five paired blocks completed all ten runs for Qwen2.5-0.5B revision
+`060db6499f32faf8b98477b0a26969ef7d8b9987` on the A100 guest. Order was
+seeded and randomized within each pair. Cache condition remained unknown.
+Median (MAD, range) readiness elapsed time was 14.301 (1.061,
+13.214–16.480) s instrumented and 13.323 (0.056, 13.150–13.379) s control.
+Paired instrumented-minus-control readiness was +1.150 s (MAD 1.256,
+range -0.165–+3.246 s), or +8.75% median paired overhead (MAD 9.54,
+range -1.23–+24.53%). The spread and cache uncertainty prevent a precise
+cost attribution.
+
+First-token latency was 19.901 ms (MAD 0.177, range 19.515–20.268 ms)
+instrumented and 19.583 ms (MAD 0.133, range 19.450–23.624 ms) control.
+Paired difference was +0.274 ms (MAD 0.177, range -3.356–+0.451 ms), or
++1.41% median paired overhead (MAD 0.89, range -14.21–+2.30%). The negative
+minimum is driven by one slower control trial; all five block deltas are
+retained below. These five pairs are too few to claim a stable percent cost.
+
+| Block | Readiness delta (s) | First-token delta (ms) |
+|---:|---:|---:|
+| 1 | +3.2465 | -3.3562 |
+| 2 | -0.1650 | -0.2323 |
+| 3 | +1.1758 | +0.3184 |
+| 4 | -0.1058 | +0.4508 |
+| 5 | +1.1500 | +0.2742 |
+
+The complete cohort has ten schema-valid child manifests and matching log
+hashes. Its summary SHA-256 is
+`cb302792648b3023611ae590ad06a2fd2e2c9972ee8cd13e797e53ed17906d61`; raw
+records and logs are under
+`/lambda/nfs/datapath-doctor-research/inference-2026-12-29/runs/instrumentation-overhead/39bf710405b149d8a439f2938f9f3992/`.
+This measures the startup runner's instrumentation bundle only. It does not
+measure full online diagnostic-engine overhead or detection latency.
+
 ## Reproduction
 
 ```bash

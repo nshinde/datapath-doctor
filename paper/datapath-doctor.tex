@@ -256,8 +256,10 @@ is degenerate and is not strong uncertainty evidence. The development cohort
 localized four of five CPU faults, and system-wide CPU PSI did not corroborate
 the injected contention. The held-out result supports the per-process signal
 for this CPU treatment only; it does not establish broader diagnostic
-accuracy. Online detection latency and instrumentation overhead remain
-unmeasured.
+accuracy. A separate five-pair startup-runner ablation measured readiness and
+first-token measurement-bundle overhead, but broad paired ranges and unknown
+cache states prevent a stable-cost claim. Full online diagnostic-engine
+overhead and detection latency remain unmeasured.
 
 \subsection{Compile-cache experiment}
 Three balanced fresh-process blocks compared uncompiled, cold-cache compiled,

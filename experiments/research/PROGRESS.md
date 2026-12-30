@@ -631,6 +631,20 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
 - Full A100 suite after the model-generalized runner passed 212 tests at
   commit `5493894`; local suite passed 210 tests, 2 skipped. The 7B analysis
   used that source commit and validated all nine raw trials.
+- Added an instrumented/control ablation and paired cohort runner; local suite
+  passed `213 passed, 2 skipped`, and A100 suite passed 215 tests at
+  `f6bbbd4`. Five randomized Qwen2.5-0.5B pairs completed in cohort
+  `39bf710405b149d8a439f2938f9f3992`; all ten child manifests validated and
+  all log checksums matched. Readiness median/MAD/range was 14.301/1.061/
+  13.214–16.480 s instrumented versus 13.323/0.056/13.150–13.379 s control.
+  Paired readiness difference was +1.150 s (MAD 1.256, range -0.165–+3.246),
+  or +8.75% median paired overhead (MAD 9.54%, range -1.23–+24.53%). Paired
+  first-token difference was +0.274 ms (MAD 0.177, range -3.356–+0.451), or
+  +1.41% median (MAD 0.89%, range -14.21–+2.30%). Cache states remained
+  unknown and the observed spread is substantial; this five-pair estimate
+  does not establish stable overhead. It covers this startup measurement
+  bundle, not full engine or online detection cost. Raw artifact summary hash
+  is `cb302792648b3023611ae590ad06a2fd2e2c9972ee8cd13e797e53ed17906d61`.
 
 ## Current outstanding work
 

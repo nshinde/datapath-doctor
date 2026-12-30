@@ -658,6 +658,12 @@ with verified reuse of 194 cache files. CUDA-event steady-forward medians were
 Across the two models these are narrow single-guest compile-cache observations,
 not serving-throughput results. The analysis and reproduction details are in
 `experiments/research/COMPILE_CACHE.md`.
+Five paired 0.5B startup runs also compared the measurement bundle with a
+control path: median paired readiness overhead was 8.75% with a wide -1.23–
+24.53% range; median paired first-token overhead was 1.41% with a
+-14.21–2.30% range. Cache state remained unknown, so these five pairs do not
+establish a stable cost. Full diagnostic-engine overhead is still unmeasured;
+see `experiments/research/INSTRUMENTATION_OVERHEAD.md`.
 
 The bounded, process-isolated CPU contention pilot is specified in
 `experiments/research/CPU_CONTENTION.md`.

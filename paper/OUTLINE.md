@@ -49,7 +49,11 @@ measurement and one application-queue localization case, not general
   memory.high events. Timing-only, independent PSI threshold and the engine
   each score 5 TP/0 FP/10 TN/0 FN; perfect-score bootstrap intervals are
   degenerate, and the engine shows no incremental advantage. Paired
-  instrumentation-overhead measurement remains incomplete. On a three-block
+  a five-pair startup-runner ablation measured median paired readiness
+  overhead of 8.75% (range -1.23–24.53%) and first-token overhead of 1.41%
+  (range -14.21–2.30%); cache state remained unknown and the spread prevents a
+  stable-cost claim. Full diagnostic-engine overhead remains unmeasured. On a
+  three-block
   Qwen2.5-0.5B TorchInductor cache experiment, first-call median fell from
   24.381 s cold to 11.303 s warm, with all 195 cached files reused by hash;
   steady CUDA-event forward medians were 7.859 ms cold and 8.180 ms warm,

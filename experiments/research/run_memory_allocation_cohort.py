@@ -219,7 +219,7 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                 preexec_fn=lambda: (set_affinity([helper_cpu]), os.nice(10)),
                 start_new_session=True)
-            deadline = time.monotonic() + 15
+            deadline = time.monotonic() + HELPER_MAX_SECONDS
             while time.monotonic() < deadline and not helper_record_path.exists():
                 if helper.poll() is not None:
                     break

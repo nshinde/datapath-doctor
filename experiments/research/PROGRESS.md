@@ -393,3 +393,11 @@ has been performed.
   0.039 ms, range -0.233–+0.155 ms). Recovery-minus-baseline queue wait was
   +0.003 ms (MAD 0.011 ms, range -0.017–+0.022 ms). The checked analysis JSON
   SHA-256 is `4071f84e3ce95e5d68d7382736e6ba0d7f666691196e4fcd77e8619286f05d3e`.
+- Repeated the same queue protocol on Qwen2.5-7B after staging the pinned 34
+  files on guest ext4 and matching all source/destination SHA-256 values. All
+  15 trials and 30 requests completed. Paired burst-minus-baseline queue wait
+  was +11.853 ms (MAD 0.116 ms, range +11.572–+11.970 ms); paired CUDA-event
+  difference was +0.138 ms (MAD 0.066 ms, range -0.254–+2.214 ms), preserving
+  the one slower event observation. Raw results and analysis are in persistent
+  `runs/inference-queue/18e2ea71db6347deaa350e49a6ef6672/`; analysis SHA-256 is
+  `aa341f2885848fbe7c9b9d0db494845a168d4ee0f1b0d03482ebab3d7dbb9636`.

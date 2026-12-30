@@ -48,6 +48,19 @@ full run collected all requests but used a racy queue-depth field, so its raw
 data is retained but excluded from the primary queue-overlap result. The
 primary result uses enqueue/completion overlap reconstructed from timestamps.
 
+The same five-block protocol completed on pinned Qwen2.5-7B after copying its
+34-file, 15 GiB model tree from persistent storage to guest ext4 and matching
+every file SHA-256. The primary 7B run is
+`18e2ea71db6347deaa350e49a6ef6672` (30 requests). Baseline/burst/recovery
+queue-wait medians/MADs/ranges were 0.051/0.021/0.029–0.105 ms,
+11.646/11.601/0.044–24.002 ms, and 0.073/0.015/0.029–0.115 ms. Paired
+burst-minus-baseline queue wait was +11.853 ms (MAD 0.116 ms, range
++11.572–+11.970 ms); paired CUDA-event difference was +0.138 ms (MAD
+0.066 ms, range -0.254–+2.214 ms), including zero. The CUDA range preserves
+one slower event interval and does not rule out incidental device variation.
+The analysis JSON SHA-256 is
+`aa341f2885848fbe7c9b9d0db494845a168d4ee0f1b0d03482ebab3d7dbb9636`.
+
 The only treatment is two simultaneous arrivals to the single FIFO worker.
 Isolation is one model process, one GPU worker, two client threads and a queue
 capacity of two. Processes exit after the cohort; no system or cgroup settings

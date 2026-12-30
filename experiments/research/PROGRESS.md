@@ -465,6 +465,10 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   `1366413fc207459f255d4c46c92f37fd74a4ee9ee5e3167d4dc2b433d9022a60`; the
   complete, verified Git bundle SHA-256 is
   `24f1c8edbb30d3607354957d7e95ba2eb3ea54e29fe7cd9ed6ca6dc351755566`.
+- The manuscript abstract, methodology, limitations, and outline now include
+  the narrow held-out queue comparison and state that the independent threshold
+  matches the evidence engine. No LaTeX compiler (`latexmk`, `pdflatex`, or
+  `tectonic`) is installed locally, so PDF compilation remains outstanding.
 - A separate five-block Qwen2.5-0.5B queue holdout completed 15 trials and 30
   requests with a new prompt fingerprint and block seed. Its manifest records
   prompt SHA-256 and character count; the prompt text is not stored. The held-

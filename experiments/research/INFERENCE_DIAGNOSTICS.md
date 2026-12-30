@@ -219,10 +219,19 @@ window using the same generic median/MAD estimator. A configurable age limit
 causes diagnosis to abstain when a profile is missing, stale, or timestamped
 in the future. Runtime diagnosis does not update calibration.
 
-This is an implementation and unit-test result, not experimental evidence
-that adaptive profiles improve localization. Calibration acquisition cost,
-healthy-attestation quality, context-cardinality behavior, drift response,
-and predictive performance must be evaluated on a new development cohort and
-a separate held-out cohort before publication claims. The evaluator must
-freeze context construction, update cadence, and health attestation rules
-before opening held-out fault labels.
+The manager now has a chronological randomized evaluation. For each 25-trial
+held-out cohort (five baseline, CPU, storage, combined, and recovery blocks),
+the evaluator diagnosed each observation before admitting an independently
+attested healthy baseline. No fault labels or future observations enter the
+profile. All tested methods had zero abstention and full decision coverage.
+CPU-fault recall/F1 for the online engine were 0.4/0.571 on Qwen2.5-0.5B and
+0.5/0.667 on 7B; five-block bootstrap intervals were [0.1, 0.8]/[0.182,
+0.889] and [0.2, 0.8]/[0.333, 0.889], respectively. On 0.5B it underperformed
+the development-frozen scheduler threshold (recall 0.9, F1 0.947); on 7B it
+underperformed phase timing (recall 1.0, F1 0.952). It therefore has no
+demonstrated consistent incremental localization value. Verified storage
+helper delivery did not produce a model-load effect distinguishable from zero
+in either five-block cohort. The results are narrow single-guest evidence;
+healthy-attestation cost, context-cardinality behavior, drift response, and
+broader fault populations remain open. Full per-method results and artifact
+locations are recorded in `PROGRESS.md` and the manuscript.

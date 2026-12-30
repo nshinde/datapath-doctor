@@ -496,6 +496,99 @@ Qwen2.5-7B & 9.377 (0.054) & 5.002 (0.037) & +4.333 (0.193) & 15.231 / 0 \\
 \end{tabular}
 \end{table}
 
+\subsection{Chronological workload calibration under randomized faults}
+We evaluated exact-context adaptive calibration in two separate randomized
+25-trial cohorts, one per model size. Each cohort used five blocks containing
+baseline, CPU contention, storage read contention, combined contention, and
+recovery. Independent helper counters confirmed delivery of every injected
+CPU- and storage-containing treatment. The online evaluator diagnosed each
+trial before admitting any attested healthy baseline into its rolling profile;
+no fault label or future observation was used for calibration. The earlier
+development cohort selected a scheduler-wait comparator, which was then frozen
+for evaluation.
+
+The CPU localization results do not establish a general advantage for adaptive
+cross-layer reasoning. On 0.5B, phase timing and the frozen exact-context engine
+each detected one of ten CPU-containing trials. The chronological engine
+detected four, but the development scheduler threshold detected nine. On 7B,
+phase timing detected all ten and the online engine detected five; the
+scheduler threshold also detected all ten but mislabeled ten of fifteen
+negative trials. Thus the engine traded recall and false positives differently
+across model size and did not consistently exceed the simpler baselines.
+All methods returned a decision on every trial: abstention was zero and
+decision coverage was 1.0. The reported CPU top-1 localization accuracy equals
+recall here because each fault-positive decision names the CPU category; this
+does not measure localization among multiple simultaneously reported causes.
+Storage-only paired model-load changes overlapped zero in both cohorts, despite
+verified delivery. We preserve this as evidence of intervention delivery
+without a demonstrated startup impact.
+
+\begin{table}[t]
+\centering
+\caption{CPU-containing fault localization on independent balanced holdouts.
+Each cohort has ten positive trials (CPU and combined) and fifteen negative
+trials (baseline, storage-only, and recovery). Values are TP/FP/TN/FN.}
+\label{tab:adaptive-holdout}
+\begin{tabular}{llrrrr}
+\toprule
+Model & Method & TP/FP/TN/FN & Precision & Recall & F1 / FPR \\
+\midrule
+0.5B & Phase timing & 1/0/15/9 & 1.000 & 0.100 & 0.182 / 0.000 \\
+0.5B & Frozen engine & 1/0/15/9 & 1.000 & 0.100 & 0.182 / 0.000 \\
+0.5B & Online engine & 4/0/15/6 & 1.000 & 0.400 & 0.571 / 0.000 \\
+0.5B & Scheduler threshold & 9/0/15/1 & 1.000 & 0.900 & 0.947 / 0.000 \\
+7B & Phase timing & 10/1/14/0 & 0.909 & 1.000 & 0.952 / 0.067 \\
+7B & Frozen engine & 3/0/15/7 & 1.000 & 0.300 & 0.462 / 0.000 \\
+7B & Online engine & 5/0/15/5 & 1.000 & 0.500 & 0.667 / 0.000 \\
+7B & Scheduler threshold & 10/10/5/0 & 0.500 & 1.000 & 0.667 / 0.667 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Block-bootstrap uncertainty is substantial with five randomized blocks. For
+the online engine, 0.5B recall and F1 95\% intervals were 0.1--0.8 and
+0.182--0.889; 7B intervals were 0.2--0.8 and 0.333--0.889. Paired
+CPU-minus-baseline model-load changes were +0.589 s (0.5B; bootstrap interval
+0.225--1.309 s) and +7.834 s (7B; 7.470--9.685 s). Combined-treatment changes
+were +0.531 s (0.035--0.991 s) and +7.905 s (7.139--8.248 s). Storage-only
+changes were +0.038 s (-0.084--0.339 s) and +0.115 s (-0.031--1.424 s), with
+both intervals spanning zero. This is a narrow two-model, one-guest study and
+not a population-level diagnostic estimate.
+
+\subsection{Local vLLM serving load}
+We installed vLLM 0.9.2 in an isolated environment and ran five randomized
+singleton and five four-request concurrent groups per model on localhost. All
+25 requests completed for each model. Readiness included model initialization
+and warmup and measured 126.955 s for 0.5B and 132.930 s for 7B. Burst groups
+had higher median request TTFT than singleton groups, while aggregate token
+throughput rose with four requests in flight. Five-block paired bootstrap
+intervals for burst-minus-single median TTFT were +6.382 ms (0.5B,
+6.257--8.268 ms) and +15.859 ms (7B, 14.817--16.269 ms). These measurements
+describe a short localhost concurrency experiment, not production network
+queueing or a fleet workload.
+
+\begin{table}[t]
+\centering
+\caption{vLLM 0.9.2 localhost serving cohort. Request medians pool successful
+requests within each condition; throughput is the median of five groups.}
+\label{tab:vllm-serving}
+\begin{tabular}{lrrrrr}
+\toprule
+Model & Ready (s) & Singleton TTFT (ms) & Burst TTFT (ms) & Singleton tok/s & Burst tok/s \\
+\midrule
+Qwen2.5-0.5B & 126.955 & 6.368 & 12.850 & 190.29 & 638.89 \\
+Qwen2.5-7B & 132.930 & 15.586 & 31.476 & 72.89 & 264.02 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The vLLM waiting-request gauge was sampled only before and after each group
+and was zero at those boundaries; short queue peaks may therefore be missed.
+The request queue-time counter was also read at group boundaries and did not
+independently corroborate the TTFT change. Stream chunk gaps are a proxy and
+are not exact per-token inter-token latency. The experiment did not include
+uninstrumented serving pairs, so it cannot estimate diagnostic overhead.
+
 \subsection{Held-out cache localization}
 The five warm 0.5B trials in the development cohort froze a model-load band
 at median 3.714 s, MAD 0.033 s, with multiplier 3.5. A separate cohort

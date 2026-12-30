@@ -683,8 +683,23 @@ An exact-context calibration manager now keys profiles by pinned model revision,
 workload signature, host signature, and software signature. It updates only
 from explicitly attested healthy probes, bounds its rolling window, and
 abstains when the matching profile is missing or stale. This API is unit-tested
-but has not yet been evaluated as a held-out adaptive method; details and
-restrictions are in `experiments/research/INFERENCE_DIAGNOSTICS.md`.
+and now has a chronological held-out evaluation. Across five randomized blocks
+per model size, the online rule reached CPU-fault F1 0.571 on Qwen2.5-0.5B and
+0.667 on 7B, below a development-frozen scheduler threshold on 0.5B and below
+phase timing on 7B. Its five-block bootstrap intervals were broad. It does not
+show consistent incremental value. Details and restrictions are in
+`experiments/research/INFERENCE_DIAGNOSTICS.md` and
+`experiments/research/PROGRESS.md`.
+
+An isolated vLLM 0.9.2 localhost cohort completed five singleton groups and
+five four-request burst groups on each Qwen model. All requests completed.
+Median TTFT increased from 6.368 to 12.850 ms on 0.5B and from 15.586 to
+31.476 ms on 7B while group throughput rose. Request-wait gauges were sampled
+only at group boundaries and stayed zero, so these runs do not establish a
+measured transient queue peak or production network behavior. SSE chunk gaps
+are not exact per-token latency, and serving diagnostic overhead was not
+measured. The persistent manifests and raw analysis artifacts are described in
+`experiments/research/PROGRESS.md`.
 On those 7B telemetry records, post-phase decision computation took 20.22 us
 median for the evidence engine (per-trial bootstrap 95% interval 19.87–24.83 us),
 compared with 0.59 us for phase timing. This does not measure onset-to-alert

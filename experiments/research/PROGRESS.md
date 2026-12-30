@@ -1,8 +1,76 @@
 # Research progress
 
-Last updated: 2026-12-29 UTC. Active branch: `research/inference-diagnostics`.
+Last updated: 2026-12-30 UTC. Active branch: `research/inference-diagnostics`.
 No allocation extension, additional provisioning, merge, or paper submission
 has been performed.
+
+## 2026-12-30 A100 and serving checkpoint
+
+- The user verified/trusted the current A100 SSH host key. The existing instance
+  at `ubuntu@129.146.165.113` is reachable; after vLLM work, `nvidia-smi`
+  reported 0% utilization and 0 MiB used, with no serving process remaining.
+- Added a chronological evaluation of exact-context healthy-probe calibration.
+  Fresh 25-trial randomized cohorts used five blocks of baseline, CPU,
+  storage, combined CPU/storage, and recovery for Qwen2.5-0.5B and 7B.
+  Independently instrumented helper counters confirmed all 15 CPU-, storage-,
+  and combined-treatment starts delivered in each held-out cohort. Delivery
+  does not by itself prove performance impact.
+- On the 0.5B held-out cohort, phase-only, frozen engine and online engine
+  scored respectively 1/0/15/9, 1/0/15/9, and 4/0/15/6 (TP/FP/TN/FN).
+  Their F1 scores were 0.182, 0.182, and 0.571; online precision was 1.0,
+  recall 0.4, and FPR 0.0. The development scheduler threshold reached F1
+  0.947 and recall 0.9. Five-block bootstrap 95% intervals for online recall
+  and F1 were [0.1, 0.8] and [0.182, 0.889].
+- On the 7B held-out cohort, phase timing scored 10/1/14/0 (F1 0.952, FPR
+  0.067); frozen and online engines scored 3/0/15/7 and 5/0/15/5 (F1 0.462
+  and 0.667, both FPR 0). The development scheduler threshold reached recall
+  1.0 but had FPR 0.667. Five-block online-engine bootstrap 95% intervals
+  were [0.2, 0.8] for recall and [0.333, 0.889] for F1. Across both sizes the
+  engine failed to outperform the best simpler comparator consistently. These
+  are narrow randomized cohorts, not evidence of general diagnostic accuracy.
+- Paired model-load effects (five randomized blocks; median and block-bootstrap
+  95% interval) were 0.5B: CPU +0.589 s [0.225, 1.309], combined +0.531 s
+  [0.035, 0.991], storage +0.038 s [-0.084, 0.339], recovery +0.037 s
+  [-0.071, 0.353]. For 7B they were CPU +7.834 s [7.470, 9.685], combined
+  +7.905 s [7.139, 8.248], storage +0.115 s [-0.031, 1.424], recovery
+  +0.035 s [-0.465, 0.448]. The storage intervals overlap zero; do not claim
+  a demonstrated storage impact from these cohorts.
+- Adaptation is strictly chronological: a held-out baseline is diagnosed
+  before its healthy attestation can update the profile. The evaluator rejects
+  incomplete or checksum-invalid parent and child manifests. Raw cohorts and
+  evaluation JSON remain on persistent storage. Evaluation JSON SHA-256:
+  0.5B `7d5a766aaae221c67a74ee9147fce1460ca85dad7542514d4a6b64fc1830818a`;
+  7B `e236eb1d1c89cf0a7005ecf1afc3a5c65b96a78245f6774e082abeb347c146c4`.
+- Installed vLLM 0.9.2 in an isolated persistent environment after preserving
+  failed dependency combinations and startup attempts. Successful localhost
+  serving cohorts completed 25/25 requests each (five singleton groups and
+  five concurrent four-request bursts) for both models. 0.5B readiness was
+  126.955 s; singleton/burst median TTFT was 6.368/12.850 ms and throughput
+  190.29/638.89 tokens/s. 7B readiness was 132.930 s; singleton/burst median
+  TTFT was 15.586/31.476 ms and throughput 72.89/264.02 tokens/s. Five-block
+  paired burst-minus-single median TTFT changes were +6.382 ms [6.257, 8.268]
+  for 0.5B and +15.859 ms [14.817, 16.269] for 7B. These localhost cohorts
+  show a concurrent-load tradeoff, not production network or fleet behavior.
+  Queue-wait counters were only sampled at group boundaries and showed zero
+  waiting gauges; transient peaks may be missed. SSE chunk gaps are not exact
+  token latency. Final raw/analysis/manifest SHA-256 values are 0.5B:
+  `fbe0cd39c389ed296dae3d9c11bd9fcaa6327a5c838fcead52feb19cb6068a9b`,
+  `85ab725edf059c91f3bcba0a9223dd82217e43768b6cc63631165f27d6a3ffdd`,
+  `91e67a8ea21e0dda1a5ce1788365077b0914ccf805dd45063c7ab7543fd39e87`;
+  7B: `ff0bf2e6b0bc8483712df813a51e590a1db49c8db715257f5c993dbb929c2eca`,
+  `2b3f64317c4ee66f735a30ee3e3661cce46eb5e310273655b5d21d5bd9ae40ba`,
+  `1caea5622a5fd2d4d76ea9e9f8b46b1fdbe653c2406b9060c74432cddbf629d5`.
+- Added `analyze_vllm_serving_cohort.py` and regression coverage. The complete
+  local suite reports 249 passed and 2 skipped; the A100 suite after syncing
+  the analyzer and its test reports 251 passed with optional tests enabled.
+  Analyzer, tests, paper results and documentation are committed and pushed as
+  `360fa8c` on `research/inference-diagnostics`.
+- Paper sections now need the new held-out calibration and vLLM results. Local
+  LaTeX compilation and PDF review remain pending; no compiler was installed
+  successfully. Full system overhead, fault-onset-to-alert latency, repeated
+  video evaluation and broader held-out fault coverage remain incomplete.
+- No GPU allocation extension, instance termination, merge or paper submission
+  was performed.
 
 ## 2026-12-30 checkpoint
 

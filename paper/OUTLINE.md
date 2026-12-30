@@ -271,6 +271,27 @@ fio log. Do not treat virtiofs as proof of NFS or RDMA.
 
 ## Publication decision
 
+## New 2026-12-30 results to incorporate
+
+- Exact-context chronological calibration was evaluated on independent
+  randomized five-block cohorts for Qwen2.5-0.5B and 7B. The online engine
+  scored CPU-fault F1 0.571 and 0.667, respectively. It was worse than the
+  development-frozen scheduler threshold on 0.5B and worse than phase timing
+  on 7B. Storage helper delivery was verified, but storage-only paired
+  model-load intervals overlapped zero for both sizes. Preserve this negative
+  result and do not frame adaptive calibration as an accuracy improvement.
+- vLLM 0.9.2 localhost serving cohorts completed 25/25 requests on each model.
+  Four-request bursts increased median TTFT by +6.382 ms on 0.5B and
+  +15.859 ms on 7B in paired blocks, with corresponding throughput increases.
+  The waiting-request gauge was sampled only at group boundaries, stayed zero,
+  and did not independently corroborate transient queue buildup. This is a
+  short serving-load characterization, not a validated queue diagnosis.
+- Full-system instrumentation overhead, onset-to-alert latency, repeated
+  CogVideoX evaluation, held-out calibration drift, LaTeX compilation/PDF
+  inspection, and broader intervention categories remain open. The A100
+  regression suite now passes 251 tests; the local suite passes 249 with two
+  optional skips. Raw runs and checksums remain on the persistent filesystem.
+
 Do not submit this outline as a paper. Require completed GPU inference trials,
 reproducibility artifacts, diagnosis validation with independent labels,
 performance/overhead baselines, a related-work review, and author review of

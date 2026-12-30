@@ -15,10 +15,13 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from datapath_doctor.experiment_evidence import sha256_file, validate_record
 from experiments.research.run_storage_contention_cohort import advise_model_weights_cold
 
-ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = Path(__file__).with_name("experiment-record.schema.json")
 CONDITIONS = ("baseline", "fault", "recovery")
 MAX_SECONDS = 60

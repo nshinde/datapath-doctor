@@ -598,11 +598,19 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   times were 24.804 s and 11.497 s; the warm process reused all 195 existing
   cache files (5.04 MB), with no new cache files. Steady CUDA-event forwards
   were 7.83–8.18 ms; the uncompiled baseline was 17.74 ms. This single block
-  confirms cache reuse and is not a distribution estimate. A three-block
-  cohort `a6132212aa4142b497e3e74736bce8f4` then completed all nine trials;
-  trial manifests validate, and distribution analysis is pending. A100 suite
-  at `b1cde77` passed (`211 passed`); focused local compile tests pass (`4
-  passed`).
+  confirms cache reuse and is not a distribution estimate. The three-block
+  cohort `a6132212aa4142b497e3e74736bce8f4` completed all nine trials and all
+  manifests/checksums validated. Cold first-call median/MAD/range was
+  24.381/0.174/24.083–24.555 s; warm was 11.303/0.021/11.282–11.354 s.
+  Paired cold-minus-warm was 13.027 s (MAD 0.225, range 12.801–13.252); the
+  cold/warm ratio was 2.147 (MAD 0.013, range 2.135–2.172). Each warm process
+  reused all 195 cached files by hash and created none. Steady CUDA-event
+  forward medians were 17.880 ms uncompiled, 7.859 ms cold and 8.180 ms warm.
+  This is a three-block one-model result, not a serving-throughput claim.
+  Analysis SHA-256 is
+  `3e38031c81a1a0084107fa94c00aaa154b1ba010226a46667e35c273b2608941`.
+- Full suite after adding the analyzer passed locally (`210 passed, 2 skipped`)
+  and on A100 (`212 passed`).
 
 ## Current outstanding work
 
@@ -614,7 +622,7 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   memory cohort matches both simpler baselines, so no incremental engine value
   is claimed; paired instrumentation overhead remains unmeasured.
 - Broader session lengths, queue arrival patterns and serving implementations;
-  compile-cache distribution analysis; stronger per-process CPU and
-  GPU/storage telemetry.
+  compile-cache model/sequence-length generalization; stronger per-process CPU
+  and GPU/storage telemetry.
 - Systematic related-work verification and manuscript review. No merge to
   `main`, instance termination, or paper submission has occurred.

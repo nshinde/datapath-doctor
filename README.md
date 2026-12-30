@@ -647,7 +647,10 @@ one A100 guest. The memory holdout scored 5 TP/0 FP/10 TN/0 FN for
 phase-timing-only, independent PSI threshold, and the engine; the engine did
 not outperform those comparators. Five positives and ten controls do not
 establish broad diagnostic accuracy, and online detection latency plus paired
-instrumentation overhead remain unmeasured.
+instrumentation overhead remain unmeasured. A separate three-block compile
+experiment measured Qwen2.5-0.5B first-call medians of 24.381 s cold and
+11.303 s warm after verifying reuse of all 195 cache files; this measures one
+forward, not end-to-end serving throughput.
 
 The bounded, process-isolated CPU contention pilot is specified in
 `experiments/research/CPU_CONTENTION.md`.

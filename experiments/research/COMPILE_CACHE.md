@@ -14,6 +14,19 @@ before and after each compiled trial. Trial logs, raw measurements and
 checksummed manifests are stored on the persistent filesystem. Each trial has
 a 900-second cap and failures remain in the cohort.
 
+The three-block cohort `a6132212aa4142b497e3e74736bce8f4` completed all nine
+trials. Cold first-call median/MAD/range was 24.381/0.174/24.083–24.555 s;
+warm was 11.303/0.021/11.282–11.354 s. Paired cold-minus-warm median was
+13.027 s (MAD 0.225, range 12.801–13.252), a cold/warm ratio of 2.147
+(MAD 0.013, range 2.135–2.172). Each warm process reused all 195 existing
+cache files by SHA-256 and created none. Baseline, cold and warm steady
+CUDA-event forward medians were 17.880 ms, 7.859 ms and 8.180 ms,
+respectively. The compiled forward is faster after its first call, but the
+first-call host cost remains 11–25 seconds in this setup. This result covers
+one model, one A100 guest and three paired blocks; it is not end-to-end serving
+throughput. Analysis SHA-256 is
+`3e38031c81a1a0084107fa94c00aaa154b1ba010226a46667e35c273b2608941`.
+
 `compile_or_cache_first_call` includes graph capture, compilation or cache
 loading and the first execution. `steady_forward_host` includes a second
 forward and completion wait. `cuda_event_execution_s` records device stream

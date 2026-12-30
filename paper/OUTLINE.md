@@ -49,13 +49,24 @@ measurement and one application-queue localization case, not general
   memory.high events. Timing-only, independent PSI threshold and the engine
   each score 5 TP/0 FP/10 TN/0 FN; perfect-score bootstrap intervals are
   degenerate, and the engine shows no incremental advantage. Paired
-  instrumentation-overhead measurement remains incomplete.
+  instrumentation-overhead measurement remains incomplete. On a three-block
+  Qwen2.5-0.5B TorchInductor cache experiment, first-call median fell from
+  24.381 s cold to 11.303 s warm, with all 195 cached files reused by hash;
+  steady CUDA-event forward medians were 7.859 ms cold and 8.180 ms warm,
+  versus 17.880 ms uncompiled. This is one forward on one A100, not serving
+  throughput.
 
 | Held-out method | TP | FP | TN | FN | Precision | Recall | F1 | FPR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Phase timing only | 5 | 0 | 10 | 0 | 1.00 | 1.00 | 1.00 | 0.00 |
 | Independent PSI threshold | 5 | 0 | 10 | 0 | 1.00 | 1.00 | 1.00 | 0.00 |
 | Evidence engine | 5 | 0 | 10 | 0 | 1.00 | 1.00 | 1.00 | 0.00 |
+
+Compile-cache first-call medians are 24.381 s cold and 11.303 s warm across
+three paired blocks (MAD 0.174 s and 0.021 s; ranges 24.083–24.555 s and
+11.282–11.354 s). Warm processes reused all 195 cache files by SHA-256 and
+created no new files. The first call includes compile/cache host work, while
+CUDA-event values describe a later steady forward.
 
 ## Draft system design and methodology (verified implementation only)
 

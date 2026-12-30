@@ -19,10 +19,10 @@ def test_memory_allocation_order_is_balanced_and_reproducible():
 
 
 def test_memory_fault_bounds_allocation_and_helper_lifetime():
-    assert MAX_ALLOCATION_BYTES == 6 * 1024**3
+    assert MAX_ALLOCATION_BYTES == 5 * 1024**3
     assert HELPER_MAX_SECONDS == 30
     script = memory_helper_script()
-    assert "size=6*1024**3" in script
+    assert "size=5*1024**3" in script
     assert "deadline=time.monotonic()+30" in script
     assert "time.sleep(max(0,deadline-time.monotonic()))" in script
 

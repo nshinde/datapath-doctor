@@ -82,10 +82,12 @@ The follow-up uses a temporary `systemd-run --user --scope --collect` with
 `MemoryHigh=7G`, `MemoryMax=10G`, and `MemorySwapMax=0`. The Qwen2.5-0.5B
 target, cohort runner, and helper are descendants of that one scope. In fault
 trials only, a separate helper pinned to an otherwise unused guest CPU
-allocates and touches 6 GiB and exits after at most 30 seconds. Baseline and
-recovery use the same scope limits without the helper. The helper starts at
-the target's model-load boundary, and its 30-second hard deadline includes
-page touching and hold time. The model-startup target has a 60-second cap.
+allocates and touches 5 GiB and exits after at most 30 seconds. Baseline and
+recovery use the same scope limits without the helper. The target pauses at
+the model-load boundary; the helper starts there and the target proceeds only
+after helper RSS verifies the full allocation. Its 30-second hard deadline
+includes page touching and hold time. The model-startup target has a
+60-second post-release cap.
 Scope limits are checked from the active cgroup
 before the cohort starts and recorded in every trial manifest. The runner
 terminates only its child process groups; the temporary systemd scope is
@@ -119,4 +121,13 @@ memory PSI during `model_load`; none establishes a memory-pressure effect on
 model loading. The supervisor wait now matches the helper's 30-second cap.
 The 7 GiB watermark aims to let the helper finish before target plus helper
 use crosses the high watermark; phase PSI and events still decide whether
-treatment was effective during model load. The first 7 GiB cohort is pending.
+treatment was effective during model load. The first 7 GiB attempt is also
+preserved: it reached about 5.6 GiB helper RSS and generated 34,081 cgroup high
+events plus 24.8 seconds of cgroup PSI before the deadline, but did not verify
+the full 6 GiB requested allocation and was marked failed. Its target's
+model-load phase recorded 0.151 seconds of cgroup memory PSI and 2,155 high
+events, while model-load duration was 4.548 seconds. This is evidence that
+pressure overlapped the phase, but not a completed treatment under the
+predeclared allocation criterion. The next protocol reduces the request to
+5 GiB and adds a release barrier so loading begins only after RSS confirms
+allocation; all balanced trials continue even if one fails.

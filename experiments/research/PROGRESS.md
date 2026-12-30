@@ -545,6 +545,20 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
 - Source at `3586697` passed the A100 regression suite (`207 passed`). After
   the helper wait adjustment, focused local memory-runner tests passed (`4
   passed`); the full local suite still needs a rerun.
+- The first revised 7 GiB cohort `946022be01ee4a03a74e008cb3e8abef` is
+  incomplete and preserved on the persistent filesystem. Baseline block 1
+  completed; fault block 1 was marked failed because the 6 GiB helper request
+  reached about 5.6 GiB RSS before its deadline. During that trial the cgroup
+  recorded 34,081 high events and 24.8 seconds of PSI; the model-load phase
+  recorded 2,155 high events and 0.151 seconds of PSI. Model-load time was
+  4.548 s versus 4.513 s in its baseline. This is an ineffective treatment
+  under the planned full-allocation criterion, not a completed result. The
+  cohort runner stopped after this failed fault, so remaining blocks were not
+  run. A second protocol revision lowers the bounded helper request to 5 GiB,
+  waits at a target-side release barrier until RSS verifies allocation, takes
+  independent phase telemetry after the barrier, and preserves the full
+  balanced trial order after failures. Local suite for this revision passes
+  (`205 passed, 2 skipped`); the A100 suite is pending.
 
 ## Current outstanding work
 

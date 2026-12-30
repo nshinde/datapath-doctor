@@ -2,6 +2,8 @@
 import importlib.util
 import json
 import sys
+import threading
+import time
 import types
 from pathlib import Path
 from contextlib import nullcontext
@@ -97,7 +99,7 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
     output_root = tmp_path / "runs"
     manifests = []
     marker = tmp_path / "model-load-started.marker"
-    for index in range(2):
+    for index in range(3):
         previous_runs = set(output_root.iterdir()) if output_root.exists() else set()
         arguments = [
             "--model-dir", str(model_dir), "--model", "public-test-model",
@@ -106,7 +108,23 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
         ]
         if index == 1:
             arguments.extend(["--model-load-start-marker", str(marker)])
+        elif index == 2:
+            release = tmp_path / "model-load-release.marker"
+            arguments.extend(["--model-load-start-marker", str(marker),
+                              "--model-load-release-marker", str(release),
+                              "--model-load-sync-timeout-s", "1"])
+            def release_after_start():
+                deadline = time.monotonic() + 1
+                while not marker.exists() and time.monotonic() < deadline:
+                    time.sleep(0.002)
+                time.sleep(0.05)
+                release.write_text("ready\n")
+            releaser = threading.Thread(target=release_after_start)
+            releaser.start()
         assert runner.main(arguments) == 0
+        if index == 2:
+            releaser.join(timeout=1)
+            assert not releaser.is_alive()
         new_runs = set(output_root.iterdir()) - previous_runs
         assert len(new_runs) == 1
         run, = new_runs
@@ -116,9 +134,11 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
         validate_record(record, json.loads(runner.SCHEMA.read_text()), run)
         assert record["status"] == "completed"
         assert raw["output_tokens"] == 1
-        assert raw["model_load_start_marker_written"] is (index == 1)
-        if index == 1:
+        assert raw["model_load_start_marker_written"] is (index > 0)
+        if index > 0:
             assert marker.read_text() == "model_load_start\n"
+        if index == 2:
+            assert raw["model_load_release_wait_s"] >= 0.04
         assert raw["first_token_latency_s"] >= 0
         assert [event["phase"] for event in raw["cuda_event_durations"]] == [
             "host_to_device", "warmup", "first_token",
@@ -136,10 +156,10 @@ def test_startup_runner_writes_verified_phases_and_one_token(tmp_path, monkeypat
         assert len(raw["model_files"]) == 2
         assert str(model_dir) not in json.dumps(record)
     result = summarize_startup_runs(
-        manifests, json.loads(runner.SCHEMA.read_text()), min_trials=2,
+        manifests, json.loads(runner.SCHEMA.read_text()), min_trials=3,
     )
-    assert result["sample_count"] == 2
-    assert result["phases"]["first_token_latency_end_to_end"]["count"] == 2
+    assert result["sample_count"] == 3
+    assert result["phases"]["first_token_latency_end_to_end"]["count"] == 3
 
 
 def test_proc_io_and_cpu_psi_parsers(tmp_path):

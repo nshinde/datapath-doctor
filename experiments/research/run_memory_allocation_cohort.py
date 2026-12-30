@@ -25,7 +25,7 @@ from experiments.research.run_storage_contention_cohort import advise_model_weig
 SCHEMA = Path(__file__).with_name("experiment-record.schema.json")
 CONDITIONS = ("baseline", "fault", "recovery")
 MAX_SECONDS = 60
-MAX_ALLOCATION_BYTES = 6 * 1024**3
+MAX_ALLOCATION_BYTES = 5 * 1024**3
 HELPER_MAX_SECONDS = 30
 
 
@@ -201,13 +201,16 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
     try:
         cache_advice = advise_model_weights_cold(model_args[model_args.index("--model-dir") + 1])
         marker_path = run / "model-load-started.marker"
+        release_path = run / "model-load-release.marker"
         if condition == "fault":
-            command.extend(["--model-load-start-marker", str(marker_path)])
+            command.extend(["--model-load-start-marker", str(marker_path),
+                            "--model-load-release-marker", str(release_path),
+                            "--model-load-sync-timeout-s", str(HELPER_MAX_SECONDS)])
         target = subprocess.Popen(
             command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, preexec_fn=lambda: set_affinity(target_cpus), start_new_session=True)
         if condition == "fault":
-            deadline = time.monotonic() + 15
+            deadline = time.monotonic() + 30
             while time.monotonic() < deadline and not marker_path.exists():
                 if target.poll() is not None:
                     break
@@ -226,6 +229,7 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
                 time.sleep(0.05)
             if not helper_record_path.exists():
                 raise RuntimeError("memory helper did not reach its bounded allocation")
+            release_path.write_text("allocation_ready\n", encoding="utf-8")
         try:
             out, err = target.communicate(timeout=MAX_SECONDS)
             status = "completed" if target.returncode == 0 else "failed"
@@ -322,7 +326,7 @@ def run_trial(condition, block, model_args, output_root, target_cpus, helper_cpu
         "resource_use": {"budget_authorization": authorization,
                          "duration_seconds": elapsed, "cpu_hours": None, "gpu_hours": None,
                          "memory_peak_bytes": child.get("resource_use", {}).get("memory_peak_bytes") if child else None},
-        "limitations": ["A 6 GiB resident allocation is not assumed to create system-wide memory pressure on a 216 GiB guest.",
+        "limitations": ["A 5 GiB resident allocation is not assumed to create system-wide memory pressure on a 216 GiB guest.",
                         "Memory pressure is judged from cgroup/system PSI and memory events, not allocation size alone.",
                         "Memory.high/max and swap limits apply only inside the temporary systemd user scope.",
                         "File-scoped cache advice is not proof of full eviction; target read_bytes is recorded independently."]}
@@ -398,8 +402,6 @@ def main(argv=None):
                     "allocation_bytes_max": MAX_ALLOCATION_BYTES})
         print(f"{condition} block {block}: {result['status']} model_load={result['model_load_s']} "
               f"allocation_verified={result['fault_allocation_verified']}", flush=True)
-        if result["status"] != "completed":
-            break
     complete = len(results) == len(order) and all(r["status"] == "completed" for r in results)
     write_json(cohort / "cohort-summary.json", {"cohort_id": cohort_id, "seed": args.seed,
                 "order": order, "results": results, "complete": complete,

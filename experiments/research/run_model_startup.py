@@ -115,6 +115,10 @@ def main(argv=None):
     parser.add_argument("--prompt", default="Datapath diagnostics begin with")
     parser.add_argument("--model-load-start-marker", type=Path,
                         help="Write a synchronization marker immediately before model loading")
+    parser.add_argument("--model-load-release-marker", type=Path,
+                        help="Wait for this marker after the start marker and before model loading")
+    parser.add_argument("--model-load-sync-timeout-s", type=float, default=45.0,
+                        help="Maximum wait for the model-load release marker")
     parser.add_argument("--budget-authorization", required=True)
     parser.add_argument("--output-root", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -125,6 +129,8 @@ def main(argv=None):
         parser.error("prompt must contain 1–4096 characters")
     if not args.budget_authorization.strip() or not args.model_revision.strip():
         parser.error("model revision and budget authorization must be nonempty")
+    if args.model_load_sync_timeout_s <= 0:
+        parser.error("model-load synchronization timeout must be positive")
     output_root = args.output_root.resolve()
     if output_root == ROOT or ROOT in output_root.parents:
         parser.error("output-root must be outside the source checkout")
@@ -183,6 +189,7 @@ def main(argv=None):
            "cuda_event_durations": [],
            "phase_system_signals": {},
            "model_load_start_marker_written": False,
+           "model_load_release_wait_s": None,
            "lifecycle": {"model_ready_elapsed_s": None,
                          "request_start_elapsed_s": None}}
     exit_code = 0
@@ -209,15 +216,24 @@ def main(argv=None):
             "tokenizer_load",
             lambda: AutoTokenizer.from_pretrained(model_dir, local_files_only=True),
         )
-        io_before = proc_io_snapshot()
-        cpu_psi_before = psi_total_snapshot()
-        schedstat_before = process_schedstat_snapshot()
-        cgroup_memory_before = cgroup_memory_snapshot()
         if args.model_load_start_marker:
             marker = args.model_load_start_marker.resolve()
             marker.parent.mkdir(parents=True, exist_ok=True)
             marker.write_text("model_load_start\n", encoding="utf-8")
             raw["model_load_start_marker_written"] = True
+        if args.model_load_release_marker:
+            release_marker = args.model_load_release_marker.resolve()
+            wait_started = time.perf_counter()
+            deadline = wait_started + args.model_load_sync_timeout_s
+            while not release_marker.is_file() and time.perf_counter() < deadline:
+                time.sleep(0.01)
+            raw["model_load_release_wait_s"] = time.perf_counter() - wait_started
+            if not release_marker.is_file():
+                raise TimeoutError("model-load release marker was not created before timeout")
+        io_before = proc_io_snapshot()
+        cpu_psi_before = psi_total_snapshot()
+        schedstat_before = process_schedstat_snapshot()
+        cgroup_memory_before = cgroup_memory_snapshot()
         model = profiler.measure(
             "model_load",
             lambda: AutoModelForCausalLM.from_pretrained(

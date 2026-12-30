@@ -150,9 +150,11 @@ def verified_helper_rss(process_rss, helper_record, condition):
 def memory_helper_script():
     size_gib = MAX_ALLOCATION_BYTES // 1024**3
     return ("import json,mmap,os,sys,time\n"
-            f"out=sys.argv[1]; size={size_gib}*1024**3; chunk=4*1024**2\n"
+            f"out=sys.argv[1]; size={size_gib}*1024**3; chunk=4*1024**2; deadline=time.monotonic()+{HELPER_MAX_SECONDS}\n"
             "buf=mmap.mmap(-1,size); page=b'\\x01'*chunk\n"
-            "for offset in range(0,size,chunk): buf[offset:offset+chunk]=page\n"
+            "for offset in range(0,size,chunk):\n"
+            " if time.monotonic()>=deadline: raise SystemExit('allocation exceeded helper deadline')\n"
+            " buf[offset:offset+chunk]=page\n"
             "rss=None\n"
             "for line in open('/proc/self/status'):\n"
             " if line.startswith('VmRSS:'): rss=int(line.split()[1])*1024; break\n"
@@ -160,7 +162,7 @@ def memory_helper_script():
             "root='/sys/fs/cgroup'+cg\n"
             "cur=int(open(root+'/memory.current').read().strip())\n"
             "open(out,'w').write(json.dumps({'allocation_bytes':size,'vmrss_bytes':rss,'cgroup_path':root,'cgroup_memory_current_bytes':cur}))\n"
-            "time.sleep(30)\n")
+            "time.sleep(max(0,deadline-time.monotonic()))\n")
 
 
 def stop_process(process):

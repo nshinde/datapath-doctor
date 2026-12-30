@@ -593,6 +593,16 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   venv Python symlink to `/usr/bin/python3.12`, which lacks Transformers. The
   cohort runner now preserves the virtualenv path; the focused test verifies
   symlink handling. No compile timing was collected in either failed launch.
+- A one-block compile feasibility cohort `4282086c581343468ac649939cdf07b1`
+  completed baseline, cold and warm conditions. Cold and warm first-call
+  times were 24.804 s and 11.497 s; the warm process reused all 195 existing
+  cache files (5.04 MB), with no new cache files. Steady CUDA-event forwards
+  were 7.83–8.18 ms; the uncompiled baseline was 17.74 ms. This single block
+  confirms cache reuse and is not a distribution estimate. A three-block
+  cohort `a6132212aa4142b497e3e74736bce8f4` then completed all nine trials;
+  trial manifests validate, and distribution analysis is pending. A100 suite
+  at `b1cde77` passed (`211 passed`); focused local compile tests pass (`4
+  passed`).
 
 ## Current outstanding work
 
@@ -604,6 +614,7 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   memory cohort matches both simpler baselines, so no incremental engine value
   is claimed; paired instrumentation overhead remains unmeasured.
 - Broader session lengths, queue arrival patterns and serving implementations;
-  compile-cache evaluation; stronger per-process CPU and GPU/storage telemetry.
+  compile-cache distribution analysis; stronger per-process CPU and
+  GPU/storage telemetry.
 - Systematic related-work verification and manuscript review. No merge to
   `main`, instance termination, or paper submission has occurred.

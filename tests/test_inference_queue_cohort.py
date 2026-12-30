@@ -4,6 +4,7 @@ from experiments.research.run_inference_queue_cohort import (
     balanced_order,
     distribution,
     outstanding_requests_ahead,
+    prompt_fingerprint,
 )
 from datapath_doctor.inference_queue_analysis import analyze_raw
 
@@ -33,6 +34,12 @@ def test_request_overlap_is_reconstructed_from_enqueue_and_completion_times():
         {"enqueued_ns": 70, "completed_ns": 90},
     ]
     assert outstanding_requests_ahead(records) == [0, 1, 0]
+
+
+def test_prompt_provenance_is_hash_only_and_length_counted():
+    fingerprint = prompt_fingerprint("different held-out prompt")
+    assert fingerprint["prompt_characters"] == len("different held-out prompt")
+    assert len(fingerprint["prompt_sha256"]) == 64
 
 
 def test_analysis_requires_balanced_verified_queue_overlap():

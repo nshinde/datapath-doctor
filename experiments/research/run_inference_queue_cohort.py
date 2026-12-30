@@ -7,6 +7,7 @@ application-level queue experiment, not a vLLM or production scheduler test.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -54,6 +55,11 @@ def outstanding_requests_ahead(records):
     ordered = sorted(records, key=lambda item: item["enqueued_ns"])
     return [sum(previous["completed_ns"] > item["enqueued_ns"] for previous in ordered[:index])
             for index, item in enumerate(ordered)]
+
+
+def prompt_fingerprint(prompt: str):
+    return {"prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+            "prompt_characters": len(prompt)}
 
 
 def git(*args):
@@ -189,6 +195,7 @@ def main(argv=None):
                                  "--output-root", "<artifact-directory>"],
                      "parameters": {"conditions": list(CONDITIONS), "clients": 2, "workers": 1,
                                     "queue": "FIFO, capacity 2", "spaced_arrival_s": SPACED_ARRIVAL_S,
+                                    **prompt_fingerprint(args.prompt),
                                     "randomization": "seeded condition permutation within blocks"}},
         "fault_injection": {"enabled": True, "kind": "two-client simultaneous application request burst",
                             "parameters": {"clients": 2, "workers": 1, "queue_capacity": 2},

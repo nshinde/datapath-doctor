@@ -641,13 +641,18 @@ are described in `STORAGE_OBSERVABILITY.md`; attached virtiofs cache states
 remain unknown because guest mincore, task `read_bytes`, and block counters do
 not expose a reliable fetch signal there. The initial baseline-calibrated
 inference candidate engine is described in `INFERENCE_DIAGNOSTICS.md`. Small
-five-block held-out evaluations now cover single-worker Qwen queueing,
-per-process CPU contention, and phase-aligned Qwen2.5-0.5B memory pressure on
-one A100 guest. The memory holdout scored 5 TP/0 FP/10 TN/0 FN for
-phase-timing-only, independent PSI threshold, and the engine; the engine did
-not outperform those comparators. Five positives and ten controls do not
-establish broad diagnostic accuracy. Online detection latency and full
-diagnostic-engine overhead remain unmeasured. The startup measurement bundle
+five-block held-out evaluations cover single-worker Qwen queueing, CPU
+contention, combined CPU/storage startup and Qwen2.5-0.5B memory pressure on
+one A100 guest. The CPU/storage holdouts exposed cross-time calibration drift:
+static timing and engine rules had false-positive rates of 0.80 on one 0.5B
+cohort and 1.0 on 7B; a fresh 0.5B cohort reproduced a 0.933 rate. The
+calibration-health gate abstained on all trials, preventing false positives
+but also yielding zero recall. With five current healthy control runs used for
+calibration, phase timing and the engine each scored 10 TP/0 FP/10 TN/0 FN on
+a fresh 0.5B cohort; the engine recalled only 3/10 CPU cases on 7B while
+phase-only timing recalled 10/10. The engine shows no consistent incremental
+value across these small cohorts. Online calibration cost, detection latency,
+and full diagnostic-engine overhead remain unmeasured. The startup measurement bundle
 has a separate paired overhead study described below. A separate three-block compile
 experiment measured Qwen2.5-0.5B first-call medians of 24.381 s cold and
 11.303 s warm after verifying reuse of all 195 cache files; this measures one
@@ -703,9 +708,9 @@ The paired instrumented/control startup protocol is documented in
 The per-file local-ext4 model-weight cache protocol and its unknown-state
 rules are documented in `experiments/research/MODEL_CACHE.md`.
 The fixed-affinity no-fault baseline runner is documented in
-`experiments/research/INFERENCE_BASELINE.md`; the bounded combined CPU/storage
-held-out proposal and pending authorization are in
-`experiments/research/COMBINED_CONTENTION.md`.
+`experiments/research/INFERENCE_BASELINE.md`; the completed balanced CPU/storage
+holdouts, calibration drift results, current-control evaluation, and remaining
+diagnostic limitations are in `experiments/research/COMBINED_CONTENTION.md`.
 Combined CPU and storage helper limits, isolation, cleanup and independent
 delivery checks are documented in `experiments/research/COMBINED_CONTENTION.md`.
 

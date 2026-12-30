@@ -169,6 +169,14 @@ def evaluate(development: dict, holdout: dict, *, seed: int = 73031) -> dict:
          for name in ("cpu_psi_some_fraction", "process_runnable_wait_fraction")},
         trial_id=row["run_id"],
     ) for row in holdout_controls])
+    contemporaneous_trials = [InferenceTrial(
+        {"model_load": row["model_load_s"]},
+        {name: Signal(row[name], name,
+                      "observed" if row.get(name) is not None else "missing", "fraction")
+         for name in ("cpu_psi_some_fraction", "process_runnable_wait_fraction")},
+        trial_id=row["run_id"],
+    ) for row in holdout_controls]
+    contemporaneous_bands = fit_baseline(contemporaneous_trials)
     rows = []
     for row in holdout["rows"]:
         trial = InferenceTrial(
@@ -220,6 +228,59 @@ def evaluate(development: dict, holdout: dict, *, seed: int = 73031) -> dict:
     gated["positive_abstention_rate"] = (
         sum(not r["predictions"][keys["evidence_engine_with_drift_gate"]] for r in positives)
         / len(positives) if positives else None)
+    contemporaneous_rows = []
+    contemporaneous_phase_band = contemporaneous_bands["phase.model_load"]
+    for row in rows:
+        if row["condition"] == "baseline":
+            continue  # These five known healthy trials fit this calibration.
+        trial = InferenceTrial(
+            {"model_load": row["model_load_s"]},
+            {name: Signal(row[name], name,
+                          "observed" if row.get(name) is not None else "missing", "fraction")
+             for name in ("cpu_psi_some_fraction", "process_runnable_wait_fraction")},
+            trial_id=row["run_id"],
+        )
+        findings = diagnose(trial, contemporaneous_bands)
+        cpu = next((x for x in findings if x.category == "cpu_model_load"), None)
+        contemporaneous_rows.append({
+            **row,
+            "ground_truth_cpu": row["cpu_treatment_verified"],
+            "predictions": {
+                "frozen_phase_timing_only": row["predictions"]["phase_timing_only"],
+                "contemporaneous_phase_timing_only": contemporaneous_phase_band.is_high_outlier(
+                    row["model_load_s"]),
+                "frozen_scheduler_threshold": row["predictions"]["independent_scheduler_threshold"],
+                "contemporaneous_evidence_engine": bool(
+                    cpu and cpu.classification == "root_cause_candidate"),
+            },
+            "engine_finding": ({"classification": cpu.classification,
+                                "confidence": cpu.confidence,
+                                "evidence": dict(cpu.evidence)} if cpu else None),
+        })
+    contemp_keys = {
+        "frozen_phase_timing_only": "frozen_phase_timing_only",
+        "contemporaneous_phase_timing_only": "contemporaneous_phase_timing_only",
+        "frozen_scheduler_threshold": "frozen_scheduler_threshold",
+        "contemporaneous_evidence_engine": "contemporaneous_evidence_engine",
+    }
+    contemporaneous_methods = {}
+    for name, key in contemp_keys.items():
+        contemporaneous_methods[name] = _metrics(contemporaneous_rows, key)
+        contemporaneous_methods[name]["block_bootstrap_95pct"] = _bootstrap(
+            contemporaneous_rows, key, seed)
+    contemp_positives = [r for r in contemporaneous_rows if r["ground_truth_cpu"]]
+    contemp_engine = contemporaneous_methods["contemporaneous_evidence_engine"]
+    contemp_engine["top_1_localization_accuracy"] = (
+        sum(r["predictions"]["contemporaneous_evidence_engine"] for r in contemp_positives)
+        / len(contemp_positives) if contemp_positives else None)
+    contemp_engine["abstention_rate"] = (
+        sum(not r["predictions"]["contemporaneous_evidence_engine"]
+            for r in contemporaneous_rows) / len(contemporaneous_rows)
+        if contemporaneous_rows else None)
+    contemp_engine["positive_abstention_rate"] = (
+        sum(not r["predictions"]["contemporaneous_evidence_engine"]
+            for r in contemp_positives) / len(contemp_positives)
+        if contemp_positives else None)
     classifications = {}
     for condition in CONDITIONS:
         classifications[condition] = {}
@@ -247,6 +308,15 @@ def evaluate(development: dict, holdout: dict, *, seed: int = 73031) -> dict:
                                 "evidence": dict(calibration_assessment.evidence),
                             }},
             "methods": methods, "engine_classifications_by_condition": classifications,
+            "contemporaneous_control_evaluation": {
+                "calibration_trial_ids": [row["run_id"] for row in holdout_controls],
+                "calibration_trial_count": len(holdout_controls),
+                "scored_trial_count": len(contemporaneous_rows),
+                "treatment_label_usage": "calibration used only randomized baseline controls; fault labels were not used for fitting",
+                "phase_model_load_band": vars(contemporaneous_phase_band),
+                "methods": contemporaneous_methods,
+                "trials": contemporaneous_rows,
+            },
             "online_detection_latency_ms": None,
             "limitations": [
                 "One Qwen2.5-0.5B startup workload and one A100 guest; five held-out blocks.",

@@ -162,7 +162,7 @@ delivery, not that each positive-labeled trial was causally slowed.
 Raw results, evaluation, and paired analysis remain on persistent storage in
 `runs/combined-contention-holdout/bad15442376f41f88d9c32186844b375/`.
 Summary SHA-256 is `1566846fde35952920f01b4b5af1b46d6465ccc9d89ffde4cf000ab0894e25c6`;
-evaluation SHA-256 is `61fdf39305b05cda3ee1d477fd9c977031dba4f6d12b4e1c58e3b0607246b41a`;
+evaluation SHA-256 is `41083be070d2eaf737e928159a2a9394bfc37c22d6e46b54bbdb19391fa741dc`;
 paired analysis SHA-256 is
 `a7981abca4274eb44bce4e8b02abcaabd884c45ad7ec9c1250e96ec1c76d7ec1`.
 Treat this as the primary held-out result. Any drift-aware rule revision must
@@ -180,7 +180,7 @@ the gate reduced FPR from 0.80 to 0 by abstaining on all 25 trials; recall was
 causes but provides no localization coverage under drift. This comparison
 uses known controls from the evaluated cohort and is not an online evaluation.
 The expanded 0.5B evaluation SHA-256 is
-`61fdf39305b05cda3ee1d477fd9c977031dba4f6d12b4e1c58e3b0607246b41a`.
+`41083be070d2eaf737e928159a2a9394bfc37c22d6e46b54bbdb19391fa741dc`.
 
 ## Qwen2.5-7B replication
 
@@ -232,7 +232,7 @@ Persistent summary SHA-256 is
 analysis SHA-256 is
 `a48a593f0a5ad9cc35dd3ed13f2ab19960a4a3c30e385fda150e214486001032`, and
 evaluation SHA-256 is
-`238f529ead5593bc43cb8faace718c8ac83c156ea729512a3e8d3bffa07d4c44`. All
+`985aa2819e89cdf564adb960d457c7ea90a160ec6b17d2851451429dc576a15d`. All
 raw trial evidence is stored under `runs/combined-contention-7b/` on the
 persistent research filesystem. Analysis metadata is generated using the
 model identity and records that this paired analysis is exploratory rather
@@ -244,6 +244,46 @@ positive abstention 1.0. This is the same conservative coverage failure as
 0.5B; the gate correctly reports that the old calibration is unusable, but it
 does not localize a cause. The 7B evaluation hash above includes both ungated
 and gated metrics.
+
+## Prospective 0.5B calibration evaluation
+
+After freezing the calibration-health gate and the control-only recalibration
+comparison, a new randomized five-block cohort ran on Qwen2.5-0.5B as
+`c19d91d67eff44cf96cee5562a8093bb`. All 25 targets completed; all ten CPU and
+ten storage helper deliveries verified. The summary SHA-256 is
+`30878cf42418d201b2e198b61068a1c426866697df747a6cf0118722af25d4bc`.
+
+Model-load medians were 4.375 s baseline, 4.392 s storage, 4.974 s CPU,
+5.010 s combined, and 4.365 s recovery. Paired CPU-minus-baseline was +0.596 s
+(MAD 0.035, range +0.168–+0.643), combined-minus-baseline +0.617 s (MAD
+0.033, range +0.441–+0.650), and storage-minus-baseline +0.007 s (MAD 0.037,
+range -0.151–+0.045). Process runnable-wait rose by 2.443 under CPU treatment,
+while system CPU PSI fell by 0.0219. CPU-associated load delay repeated in
+all blocks; storage-only direct reads did not produce a consistent delay.
+
+Against the frozen separate baseline, timing-only and the ungated engine each
+scored 10 TP, 14 FP, 1 TN, 0 FN (F1 0.588, FPR 0.933). The scheduler threshold
+scored 10 TP, 15 FP, 0 TN, 0 FN. The calibration-health gate correctly found
+drift but abstained on all 25 trials (FPR 0, recall 0). This confirms the
+gate's zero-coverage limitation on a fresh cohort.
+
+Using the five randomized baseline conditions as a control-only calibration,
+and scoring the other 20 fault/recovery trials, contemporaneous phase-timing
+and the evidence engine both scored 10 TP, 0 FP, 10 TN, 0 FN. The engine's
+top-1 localization was 1.0, but it matched timing-only exactly. This is a
+control-based prospective treatment evaluation, not evidence that five online
+calibration runs are operationally free. Across cohorts, control-only
+calibration gave one fewer false positive than timing-only on the earlier 0.5B
+holdout; on 7B, the engine recalled only 3/10 CPU treatments (F1 0.462) while
+contemporaneous phase timing remained at 10/10 with no false positives. The
+cross-model evidence does not show consistent incremental value from current
+CPU subsystem corroboration.
+
+Paired-analysis SHA-256 is
+`09dd0f2c3bd15a0c220e4632cb607841664bb94536c2234843917de51779751f`; expanded
+evaluation SHA-256 is
+`3a11d51f6d0ca438a556c59ec255fbf94822f47841150e4d73c136f5f890e566`. Both
+files and all raw trials remain in the cohort directory on persistent storage.
 
 ## Preserved setup-mismatch cohort
 

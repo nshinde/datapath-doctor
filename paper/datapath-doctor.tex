@@ -51,9 +51,14 @@ Within-block controls showed a consistent CPU-associated model-load increase,
 and storage-only direct reads showed only a small paired increase. A second
 Qwen2.5-7B holdout produced an FPR of 1.0 for timing-only, scheduler-only, and
 engine methods under further baseline drift. A calibration-health gate
-reduced false positives to zero on both holds by abstaining on all trials,
-including all injected cases; recall was zero. This demonstrates a safety-
-coverage tradeoff rather than successful localization. A paired five-block
+reduced false positives to zero on two retrospective holds and a fresh 0.5B
+holdout by abstaining on all trials, including all injected cases; recall was
+zero. Using five contemporaneous healthy controls restored 10 TP, 0 FP, 10
+TN, and 0 FN on the fresh 0.5B study, but phase timing alone matched the
+evidence engine; on 7B, the engine recalled only three of ten injected CPU
+cases while timing-only recalled all ten. This demonstrates both a
+safety-coverage tradeoff and a cross-model limit rather than consistent
+incremental localization. A paired five-block
 startup-runner ablation is reported, but does not measure full diagnostic-
 engine overhead.
 \end{abstract}
@@ -336,8 +341,57 @@ but abstained on all 25 trials in each cohort, including every injected CPU
 condition (recall 0, positive abstention 1.0). These are the same cohorts that
 motivated the gate, and the control trials are supplied offline. We therefore
 report this as failure containment and a measurable coverage cost, not as a
-validated online detector improvement. An untouched prospective evaluation
-with a realistic source of healthy controls remains necessary.
+validated online detector improvement.
+
+With the gate and evaluation method frozen, we ran a new five-block
+Qwen2.5-0.5B prospective cohort. CPU-minus-baseline model-load time was
++0.596 s (MAD 0.035, range +0.168--+0.643); combined-minus-baseline was
++0.617 s (MAD 0.033, range +0.441--+0.650); storage-minus-baseline was
++0.007 s (MAD 0.037, range -0.151--+0.045). The static-baseline engine again
+had FPR 0.933 (10 TP, 14 FP, 1 TN, 0 FN), and the drift gate abstained on all
+25 trials.
+
+We also tested control-only contemporaneous calibration. The five randomized
+baseline-condition runs fit robust phase and signal bands; the other 20
+storage, CPU, combined, and recovery trials were scored without using their
+fault labels during fitting. On this prospective 0.5B cohort, both
+contemporaneous phase timing and the evidence engine scored 10 TP, 0 FP,
+10 TN, and 0 FN. On the earlier 0.5B holdout, the evidence engine scored
+10/0/10/0 and phase timing 10/1/9/0. On 7B, the evidence engine scored
+3/0/10/7 (recall 0.30, F1 0.462, abstention 0.85), while contemporaneous
+phase timing scored 10/0/10/0. These five-block results indicate that
+current-condition calibration can restore the simple phase signal, while the
+subsystem corroborator adds no consistent value and can lower recall. The
+known-control calibration costs five additional startup probes per cohort;
+this offline result does not establish a cost-effective online policy.
+
+Table~\ref{tab:combined-localization} summarizes the contrast between frozen
+calibration and control-only current calibration. The first three rows score
+all 25 trials against the separate no-fault development cohort. The last four
+rows exclude the five baseline trials used to fit current-condition bands;
+they score the remaining 20 randomized treatment and recovery trials.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Held-out CPU localization under baseline drift. Counts are TP/FP/TN/FN.
+Current-control methods use five randomized healthy trials for calibration and
+score the other 20 trials.}
+\label{tab:combined-localization}
+\begin{tabular}{llrrrrrr}
+\toprule
+Calibration & Model/method & TP & FP & TN & FN & F1 & FPR \\
+\midrule
+Frozen & 0.5B engine, earlier holdout & 10 & 12 & 3 & 0 & 0.625 & 0.80 \\
+Frozen & 7B engine & 10 & 15 & 0 & 0 & 0.571 & 1.00 \\
+Frozen & 0.5B engine, prospective & 10 & 14 & 1 & 0 & 0.588 & 0.93 \\
+Current controls & 0.5B phase timing & 10 & 0 & 10 & 0 & 1.000 & 0 \\
+Current controls & 0.5B engine & 10 & 0 & 10 & 0 & 1.000 & 0 \\
+Current controls & 7B phase timing & 10 & 0 & 10 & 0 & 1.000 & 0 \\
+Current controls & 7B engine & 3 & 0 & 10 & 7 & 0.462 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Compile-cache experiment}
 Three balanced fresh-process blocks compared uncompiled, cold-cache compiled,
@@ -411,11 +465,13 @@ five-control holdout.
 \section{Limitations}
 The inference rules have narrow held-out queue and CPU evaluations, but no
 cross-layer held-out accuracy evaluation across many fault categories. Two
-combined CPU/storage holdouts found high false-positive rates under baseline
-drift, reaching 1.0 on the later 7B study. Drift-aware abstention and
-recalibration abstains on all trials in retrospective analysis and has no
-positive coverage. It needs a new untouched prospective evaluation with
-realistic healthy controls. Current runs
+combined CPU/storage studies found high false-positive rates under frozen
+baseline drift, reaching 1.0 on the 7B study. Drift-aware abstention also
+abstained on all 25 trials prospectively. Control-only calibration from five
+known baselines restored phase-timing localization on the 0.5B cohort, but
+the evidence engine underperformed timing-only on 7B. This calibration cost,
+coverage tradeoff, and cross-model discrepancy need larger independent
+evaluation. Current runs
 do not include aligned time-series telemetry
 for every storage, CPU, memory, CUDA, GPU utilization, and lifecycle signal.
 Guest-side virtiofs observability does

@@ -39,7 +39,13 @@ establish controlled measurement and one application-queue localization case,
 not general diagnostic accuracy. A calibration-health gate cut FPR to zero in
 retrospective analysis by abstaining on every trial, including all injected
 CPU trials; positive coverage was zero. It contains unsupported diagnoses but
-does not yet provide useful coverage. A fresh prospective holdout is required.
+does not yet provide useful coverage. With five randomized current baselines,
+the fresh 0.5B cohort gave the timing-only and evidence-engine rules 10 TP,
+0 FP, 10 TN, and 0 FN; the engine showed no incremental value. On 7B,
+contemporaneous phase timing was perfect on 20 treatment/recovery trials while
+the evidence engine recalled only three of ten CPU trials. The control-based
+approach costs five healthy startup probes and does not yet establish a
+practical online policy.
   Separate five-positive held-out queue cohorts for
   Qwen2.5-0.5B and Qwen2.5-7B, the evidence engine and independent threshold
   comparator detected all positives without false positives; timing-only made

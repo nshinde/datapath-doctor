@@ -731,7 +731,7 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   verified helper delivery, not proof that CPU contention caused every
   individual slowdown. Block-bootstrap 95% intervals for engine F1 were
   0.571–0.714 and for FPR 0.533–1.0. Evaluation SHA-256:
-  `61fdf39305b05cda3ee1d477fd9c977031dba4f6d12b4e1c58e3b0607246b41a`.
+  `41083be070d2eaf737e928159a2a9394bfc37c22d6e46b54bbdb19391fa741dc`.
 - A separately reproducible paired-block analysis reports the within-block
   effects above and preserves all five individual differences. Process
   runnable-wait CPU-minus-baseline was +2.501 median (MAD 0.052, range
@@ -780,7 +780,7 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   static cross-time diagnosis is not. Paired analysis SHA-256:
   `a48a593f0a5ad9cc35dd3ed13f2ab19960a4a3c30e385fda150e214486001032`;
   evaluation SHA-256:
-  `238f529ead5593bc43cb8faace718c8ac83c156ea729512a3e8d3bffa07d4c44`.
+  `985aa2819e89cdf564adb960d457c7ea90a160ec6b17d2851451429dc576a15d`.
 - Recalibrating the same current rule from the five baseline controls within
   the 7B cohort reduced sensitivity: it produced a CPU root candidate in only
   one of five CPU-only trials and two of five combined trials; the others were
@@ -797,9 +797,47 @@ source revision, local tests pass 187 with 2 skips and the A100 suite passes
   overall abstention 1.0. This is an explicit safety/coverage tradeoff, not a
   successful localization result; the comparison used known controls from
   those cohorts and is not online evaluation. Updated evaluation hashes are
-  `61fdf39305b05cda3ee1d477fd9c977031dba4f6d12b4e1c58e3b0607246b41a` (0.5B)
-  and `238f529ead5593bc43cb8faace718c8ac83c156ea729512a3e8d3bffa07d4c44`
+  `41083be070d2eaf737e928159a2a9394bfc37c22d6e46b54bbdb19391fa741dc` (0.5B)
+  and `985aa2819e89cdf564adb960d457c7ea90a160ec6b17d2851451429dc576a15d`
   (7B).
+- With the gate frozen, collected a new prospective five-block Qwen2.5-0.5B
+  cohort `c19d91d67eff44cf96cee5562a8093bb` at commit `8f9b31e`. All 25
+  trials completed, with all ten CPU and ten storage helper deliveries
+  verified. Summary SHA-256:
+  `30878cf42418d201b2e198b61068a1c426866697df747a6cf0118722af25d4bc`.
+  Model-load median/MAD/range was 4.375/0.017/4.358–4.543 s baseline,
+  4.392/0.011/4.367–4.402 storage, 4.974/0.018/4.711–5.018 CPU,
+  5.010/0.012/4.815–5.041 combined, and 4.365/0.023/4.329–4.439 recovery.
+  Paired CPU-minus-baseline was +0.596 s (MAD 0.035, range +0.168–+0.643);
+  combined-minus-baseline was +0.617 s (MAD 0.033, range +0.441–+0.650);
+  storage-minus-baseline was +0.007 s (MAD 0.037, range -0.151–+0.045).
+  CPU association repeated in five blocks; this storage treatment had no
+  consistent effect. Process runnable-wait CPU-minus-baseline was +2.443
+  (MAD 0.235, range +0.674–+2.678), while system CPU PSI decreased by
+  0.0219 (MAD 0.0025).
+- The frozen external calibration still drifted on this prospective cohort:
+  timing-only and the ungated engine each scored 10 TP, 14 FP, 1 TN, 0 FN
+  (F1 0.588, FPR 0.933); scheduler-only scored 10 TP, 15 FP, 0 TN, 0 FN.
+  The drift gate abstained on all 25, yielding FPR 0 and recall 0. This
+  prospective result confirms the static-baseline failure and safe but
+  zero-coverage gate behavior. Expanded evaluation SHA-256:
+  `3a11d51f6d0ca438a556c59ec255fbf94822f47841150e4d73c136f5f890e566`.
+- Control-only recalibration uses the five randomized baseline trials as
+  healthy calibration and scores the 20 storage/CPU/combined/recovery trials;
+  fault labels do not enter calibration. On the fresh 0.5B cohort, both
+  contemporaneous phase-timing-only and the evidence engine scored 10 TP,
+  0 FP, 10 TN, 0 FN (F1 1.0, FPR 0, top-1 1.0). The evidence engine adds no
+  value over the simpler phase rule in this cohort. Five-block bootstrap
+  intervals are degenerate at the observed perfect score. On the earlier 0.5B
+  holdout, contemporaneous engine scored 10/0/10/0 and contemporaneous phase
+  timing 10/1/9/0; on 7B, the evidence engine scored 3/0/10/7 (recall 0.30,
+  F1 0.462, abstention 0.85), while contemporaneous phase timing scored
+  10/0/10/0. Thus current subsystem corroboration improves one small 0.5B
+  holdout by one false-positive decision but underperforms timing-only on 7B.
+  Results use held-out baseline controls for calibration, so they quantify a
+  controlled calibration protocol, not free online serving behavior.
+  Prospective paired-analysis SHA-256:
+  `09dd0f2c3bd15a0c220e4632cb607841664bb94536c2234843917de51779751f`.
 - Research direction now centers on calibration drift and supported abstention.
   Preserve both failed static-baseline evaluations. The first drift gate has
   been evaluated retrospectively and needs a fresh untouched prospective

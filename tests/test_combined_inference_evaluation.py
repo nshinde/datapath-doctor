@@ -34,6 +34,10 @@ def test_combined_evaluator_uses_frozen_no_fault_baselines():
     gated = result["methods"]["evidence_engine_with_drift_gate"]
     assert result["calibration"]["heldout_healthy_control_assessment"]["status"] == "stable"
     assert gated["tp"] == 10 and gated["fp"] == 0
+    contemporaneous = result["contemporaneous_control_evaluation"]
+    assert contemporaneous["scored_trial_count"] == 20
+    local_engine = contemporaneous["methods"]["contemporaneous_evidence_engine"]
+    assert local_engine["tp"] == 10 and local_engine["fp"] == 0
 
 
 def test_combined_evaluator_abstains_when_healthy_controls_shift():
@@ -59,6 +63,10 @@ def test_combined_evaluator_abstains_when_healthy_controls_shift():
     assert gated["tp"] == 0 and gated["fp"] == 0 and gated["fn"] == 10
     assert gated["false_positive_rate"] == 0.0
     assert gated["positive_abstention_rate"] == 1.0
+    local_engine = result["contemporaneous_control_evaluation"]["methods"][
+        "contemporaneous_evidence_engine"]
+    assert local_engine["tp"] == 10 and local_engine["fp"] == 0
+    assert local_engine["fn"] == 0 and local_engine["tn"] == 10
 
 
 def test_combined_evaluator_rejects_same_development_and_holdout():

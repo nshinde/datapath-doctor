@@ -127,13 +127,24 @@ partial-shift, unsupported, or insufficient evidence. A calibration is marked
 drifted when robust outliers occur in both a lifecycle phase and subsystem
 signals; any non-stable state causes `diagnose` to abstain with a
 `calibration_health` finding. This gate does not infer that an unlabeled
-production request is healthy. The evaluator applies it retrospectively using
-the five known baseline-condition trials in each combined cohort. In both the
-0.5B and 7B holdouts, it detected model-load, CPU PSI, and runnable-wait shift
-and abstained on all 25 trials. FPR fell to zero, with recall zero and positive
-abstention 1.0. The gate demonstrates explicit failure containment, not useful
-diagnostic coverage. It needs prospective validation with an operationally
-available source of healthy controls and an untouched cohort.
+production request is healthy. The evaluator first applied it retrospectively
+using the five known baseline-condition trials in the 0.5B and 7B development
+holdouts. It then ran unchanged on a fresh 0.5B prospective cohort. All three
+cohorts showed phase, CPU PSI, and runnable-wait shift; the gate abstained on
+all 25 trials in each, with FPR zero, recall zero, and positive abstention
+1.0. The prospective result confirms failure containment but no diagnostic
+coverage.
+
+The evaluator also fits a separate contemporaneous baseline using only the
+five randomized no-fault trials, then scores the other 20 treatment/recovery
+trials. On the fresh 0.5B cohort, contemporaneous phase timing and the evidence
+engine both scored 10 TP/0 FP/10 TN/0 FN; the engine added no value. On the
+earlier 0.5B holdout, the engine scored 10/0/10/0 and phase timing 10/1/9/0.
+On 7B, the engine scored 3/0/10/7 (recall 0.30, F1 0.462, abstention 0.85),
+while contemporaneous phase timing scored 10/0/10/0. Thus subsystem
+corroboration reduced one false positive in one 0.5B cohort but underperformed
+the phase-only baseline on 7B. Calibration from five known controls is an
+experimental protocol with real runtime cost, not a free online baseline.
 
 The model-weight cache rule requires both a robust high-outlier `model_load`
 phase and a high robust outlier in process `read_bytes` normalized by total

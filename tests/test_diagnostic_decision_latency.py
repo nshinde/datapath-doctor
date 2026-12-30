@@ -1,4 +1,8 @@
 from experiments.research.benchmark_diagnostic_decision import benchmark
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 
 def test_decision_latency_benchmark_compares_rules_after_measurements_exist():
@@ -24,3 +28,14 @@ def test_decision_latency_benchmark_compares_rules_after_measurements_exist():
         assert timing["median"] > 0
         assert timing["p95"] >= timing["median"]
     assert "fault-onset-to-alert latency" in result["limitations"][1]
+
+
+def test_decision_latency_script_supports_direct_invocation():
+    root = Path(__file__).resolve().parents[1]
+    env = dict(os.environ, PYTHONPATH="src")
+    completed = subprocess.run(
+        [sys.executable, str(root / "experiments/research/benchmark_diagnostic_decision.py"), "--help"],
+        cwd=root, env=env, capture_output=True, text=True, timeout=10,
+    )
+    assert completed.returncode == 0
+    assert "--cohort" in completed.stdout

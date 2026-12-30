@@ -10,8 +10,13 @@ import hashlib
 import json
 import random
 import statistics
+import sys
 import time
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from datapath_doctor.inference_diagnostics import (
     InferenceTrial, Signal, diagnose, fit_baseline,
